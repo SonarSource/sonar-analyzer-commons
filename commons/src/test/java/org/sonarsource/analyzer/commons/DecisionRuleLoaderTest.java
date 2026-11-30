@@ -23,9 +23,11 @@ import java.util.Map;
 import org.junit.Rule;
 import org.junit.Test;
 import org.slf4j.event.Level;
-import org.sonar.api.batch.sensor.decision.DecisionRulesDefinition;
-import org.sonar.api.batch.sensor.decision.DecisionRulesDefinition.NewDecisionRule;
-import org.sonar.api.batch.sensor.decision.DecisionRulesDefinition.Policy;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.DecisionRepository;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRepository;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRule;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy;
 import org.sonar.api.rule.RuleKey;
 import org.sonar.api.testfixtures.log.LogTester;
 
@@ -74,8 +76,8 @@ public class DecisionRuleLoaderTest {
   }
 
   @Test
-  public void skips_rules_without_a_decision_file() {
-    loader.addDecisionRules(context, "repo", List.of("S6", "S2"));
+  public void skips_rules_without_a_decision_file_and_declares_each_rule_once() {
+    loader.addDecisionRules(context, "repo", List.of("S6", "S2", "S2"));
 
     assertThat(context.saved).extracting(rule -> rule.ruleKey).containsExactly(RuleKey.of("repo", "S2"));
     assertThat(logTester.logs()).isEmpty();
@@ -88,7 +90,7 @@ public class DecisionRuleLoaderTest {
     assertThat(context.saved).extracting(rule -> rule.ruleKey).containsExactly(RuleKey.of("repo", "S2"));
     assertThat(logTester.logs(Level.WARN)).containsExactly(
       "Invalid decision file /" + RESOURCE_FOLDER + "/S3_decision.json: No enum constant "
-        + "org.sonar.api.batch.sensor.decision.DecisionRulesDefinition.Policy.PREFER_NOTHING",
+        + "org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy.PREFER_NOTHING",
       "Invalid decision file /" + RESOURCE_FOLDER + "/S4_decision.json: Could not parse JSON",
       "Invalid decision file /" + RESOURCE_FOLDER + "/S5_decision.json: 'version' must be a number");
   }
@@ -97,14 +99,40 @@ public class DecisionRuleLoaderTest {
     private final List<RecordedRule> saved = new ArrayList<>();
 
     @Override
-    public NewDecisionRule newDecisionRule(RuleKey ruleKey) {
-      return new RecordedRule(ruleKey, saved);
+    public NewDecisionRepository createRepository(String repositoryKey) {
+      return new NewDecisionRepository() {
+        private final Map<RuleKey, RecordedRule> rules = new LinkedHashMap<>();
+
+        @Override
+        public NewDecisionRule createRule(String ruleKey) {
+          RuleKey key = RuleKey.of(repositoryKey, ruleKey);
+          RecordedRule rule = new RecordedRule(key);
+          if (rules.putIfAbsent(key, rule) != null) {
+            throw new IllegalArgumentException("Duplicate rule " + key);
+          }
+          return rule;
+        }
+
+        @Override
+        public void done() {
+          saved.addAll(rules.values());
+        }
+      };
+    }
+
+    @Override
+    public DecisionRepository repository(String repositoryKey) {
+      return null;
+    }
+
+    @Override
+    public List<DecisionRepository> repositories() {
+      return List.of();
     }
   }
 
   private static class RecordedRule implements NewDecisionRule {
     private final RuleKey ruleKey;
-    private final List<RecordedRule> saved;
     private final Map<String, String> facts = new LinkedHashMap<>();
     private int version;
     private String question;
@@ -113,9 +141,8 @@ public class DecisionRuleLoaderTest {
     private Policy policy;
     private Double confidenceThreshold;
 
-    private RecordedRule(RuleKey ruleKey, List<RecordedRule> saved) {
+    private RecordedRule(RuleKey ruleKey) {
       this.ruleKey = ruleKey;
-      this.saved = saved;
     }
 
     @Override
@@ -143,8 +170,8 @@ public class DecisionRuleLoaderTest {
     }
 
     @Override
-    public NewDecisionRule setKeyFacts(List<String> names) {
-      this.keyFacts = names;
+    public NewDecisionRule setKeyFacts(String... names) {
+      this.keyFacts = List.of(names);
       return this;
     }
 
@@ -155,14 +182,9 @@ public class DecisionRuleLoaderTest {
     }
 
     @Override
-    public NewDecisionRule setConfidenceThreshold(double threshold) {
+    public NewDecisionRule setConfidenceThresholdOverride(double threshold) {
       this.confidenceThreshold = threshold;
       return this;
-    }
-
-    @Override
-    public void save() {
-      saved.add(this);
     }
   }
 }

@@ -18,14 +18,18 @@ package org.sonarsource.analyzer.commons;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import javax.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.sonar.api.batch.sensor.decision.DecisionRulesDefinition;
-import org.sonar.api.batch.sensor.decision.DecisionRulesDefinition.NewDecisionRule;
-import org.sonar.api.rule.RuleKey;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRepository;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRule;
+import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -53,32 +57,51 @@ public class DecisionRuleLoader {
    * skipped, so that the candidates of that rule take the fallback of their kind instead of failing the analysis.
    */
   public void addDecisionRules(DecisionRulesDefinition.Context context, String repositoryKey, Collection<String> ruleKeys) {
-    for (String ruleKey : ruleKeys) {
+    NewDecisionRepository repository = context.createRepository(repositoryKey);
+    for (String ruleKey : new LinkedHashSet<>(ruleKeys)) {
       String path = "/" + resourceFolder + "/" + ruleKey + "_decision.json";
       if (DecisionRuleLoader.class.getResource(path) != null) {
         try {
-          declare(context.newDecisionRule(RuleKey.of(repositoryKey, ruleKey)), jsonParser.parseOrdered(Resources.toString(path, UTF_8)));
+          // Parse the entire file before adding a rule to the repository builder.
+          Decision decision = parseDecision(jsonParser.parseOrdered(Resources.toString(path, UTF_8)));
+          decision.declare(repository.createRule(ruleKey));
         } catch (IOException | RuntimeException e) {
           LOG.warn("Invalid decision file {}: {}", path, e.getMessage());
         }
       }
     }
+    repository.done();
   }
 
-  private static void declare(NewDecisionRule rule, Map<String, Object> decision) {
-    rule
-      .setVersion(get(decision, "version", Number.class).intValue())
-      .setQuestion(get(decision, "question", String.class))
-      .setInstructions(get(decision, "instructions", String.class))
-      .setPolicy(DecisionRulesDefinition.Policy.valueOf(get(decision, "policy", String.class).toUpperCase(Locale.ROOT)));
-    get(decision, "facts", Map.class).forEach((name, fact) -> rule.addFact((String) name, get((Map<?, ?>) fact, "description", String.class)));
-    if (decision.containsKey("keyFacts")) {
-      rule.setKeyFacts(((List<?>) get(decision, "keyFacts", List.class)).stream().map(String.class::cast).toList());
+  private static Decision parseDecision(Map<String, Object> decision) {
+    int version = get(decision, "version", Number.class).intValue();
+    String question = get(decision, "question", String.class);
+    String instructions = get(decision, "instructions", String.class);
+    Policy policy = Policy.valueOf(get(decision, "policy", String.class).toUpperCase(Locale.ROOT));
+    Map<String, String> facts = new LinkedHashMap<>();
+    get(decision, "facts", Map.class).forEach((name, fact) -> facts.put((String) name, get((Map<?, ?>) fact, "description", String.class)));
+    String[] keyFacts = decision.containsKey("keyFacts")
+      ? ((List<?>) get(decision, "keyFacts", List.class)).stream().map(String.class::cast).toArray(String[]::new)
+      : null;
+    Double threshold = decision.containsKey("confidenceThresholdOverride")
+      ? get(decision, "confidenceThresholdOverride", Number.class).doubleValue()
+      : null;
+    return new Decision(version, question, instructions, policy, facts, keyFacts, threshold);
+  }
+
+  private record Decision(int version, String question, String instructions, Policy policy, Map<String, String> facts,
+    @Nullable String[] keyFacts, @Nullable Double threshold) {
+
+    void declare(NewDecisionRule rule) {
+      rule.setVersion(version).setQuestion(question).setInstructions(instructions).setPolicy(policy);
+      facts.forEach(rule::addFact);
+      if (keyFacts != null) {
+        rule.setKeyFacts(keyFacts);
+      }
+      if (threshold != null) {
+        rule.setConfidenceThresholdOverride(threshold);
+      }
     }
-    if (decision.containsKey("confidenceThresholdOverride")) {
-      rule.setConfidenceThreshold(get(decision, "confidenceThresholdOverride", Number.class).doubleValue());
-    }
-    rule.save();
   }
 
   private static <T> T get(Map<?, ?> json, String name, Class<T> type) {
