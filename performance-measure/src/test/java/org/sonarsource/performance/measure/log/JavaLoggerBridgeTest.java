@@ -58,16 +58,18 @@ class JavaLoggerBridgeTest {
     StringBuilder logs = new StringBuilder();
 
     @Override
-    public void publish(LogRecord record) {
-      logs.append("[").append(record.getLevel().getName()).append("] ").append(record.getMessage()).append("\n");
+    public void publish(LogRecord logRecord) {
+      logs.append("[").append(logRecord.getLevel().getName()).append("] ").append(logRecord.getMessage()).append("\n");
     }
 
     @Override
     public void flush() {
+      // no buffering is performed, so there is nothing to flush
     }
 
     @Override
     public void close() throws SecurityException {
+      // no resources are held by this handler, so there is nothing to release
     }
 
   }
