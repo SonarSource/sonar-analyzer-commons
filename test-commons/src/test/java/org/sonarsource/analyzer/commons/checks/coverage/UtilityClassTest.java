@@ -28,7 +28,7 @@ public class UtilityClassTest {
   }
 
   @Test
-  public void error_if_not_final() throws Exception {
+  public void error_if_not_final() {
     class Utils { }
 
     assertThatThrownBy(() -> UtilityClass.assertGoodPractice(Utils.class))
@@ -37,8 +37,18 @@ public class UtilityClassTest {
   }
 
   @Test
-  public void error_if_several_constructors() throws Exception {
-    final class Utils { private Utils() {} private Utils(int a) {} }
+  public void error_if_several_constructors() {
+    final class Utils {
+      private Utils() {
+        // no-op: only needed to create a second constructor for this test
+      }
+
+      private Utils(int a) {
+        if (a < 0) {
+          throw new IllegalArgumentException("a must not be negative");
+        }
+      }
+    }
 
     assertThatThrownBy(() -> UtilityClass.assertGoodPractice(Utils.class))
       .isInstanceOf(IllegalStateException.class)
@@ -46,8 +56,12 @@ public class UtilityClassTest {
   }
 
   @Test
-  public void error_if_constructor_not_private() throws Exception {
-    final class Utils { public Utils() {} }
+  public void error_if_constructor_not_private() {
+    final class Utils {
+      public Utils() {
+        // no-op: only needed to be a public constructor for this test
+      }
+    }
 
     assertThatThrownBy(() -> UtilityClass.assertGoodPractice(Utils.class))
       .isInstanceOf(IllegalStateException.class)

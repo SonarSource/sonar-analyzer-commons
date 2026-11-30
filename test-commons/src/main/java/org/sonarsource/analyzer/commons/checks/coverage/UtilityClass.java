@@ -25,6 +25,7 @@ public final class UtilityClass {
     // utility class
   }
 
+  @SuppressWarnings("java:S3011")
   public static void assertGoodPractice(Class<?> utilityClass) throws ReflectiveOperationException {
     if (!Modifier.isFinal(utilityClass.getModifiers())) {
       throw new IllegalStateException("Utility class " + utilityClass.getSimpleName() + " should be 'final'");
