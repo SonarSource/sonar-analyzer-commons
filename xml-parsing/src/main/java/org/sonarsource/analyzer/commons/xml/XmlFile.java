@@ -23,7 +23,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nullable;
@@ -49,12 +48,12 @@ public class XmlFile {
     VALUE
   }
 
-  private InputFile inputFile;
+  private final InputFile inputFile;
   private Document documentNamespaceAware;
   // set lazely in getDocument when called with "false" argument
   private Document documentNamespaceUnaware;
-  private String contents;
-  private Charset charset;
+  private final String contents;
+  private final Charset charset;
 
   void setDocument(Document document, boolean namespaceAware) {
     if (namespaceAware) {
@@ -200,7 +199,7 @@ public class XmlFile {
     }
     return IntStream.range(0, numberResults)
       .mapToObj(nodeList::item)
-      .collect(Collectors.toList());
+      .toList();
   }
 
   /**
