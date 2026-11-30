@@ -65,13 +65,11 @@ public class SimplifiedRegexCharacterClass {
 
   @Nullable
   public static SimplifiedRegexCharacterClass of(AutomatonState tree) {
-    if (tree instanceof CharacterClassElementTree characterClassElementTree) {
-      return new SimplifiedRegexCharacterClass(characterClassElementTree);
-    } else if (tree instanceof DotTree dotTree) {
-      return new SimplifiedRegexCharacterClass(dotTree);
-    } else {
-      return null;
-    }
+    return switch (tree) {
+      case CharacterClassElementTree characterClassElementTree -> new SimplifiedRegexCharacterClass(characterClassElementTree);
+      case DotTree dotTree -> new SimplifiedRegexCharacterClass(dotTree);
+      case null, default -> null;
+    };
   }
 
   public boolean isEmpty() {
