@@ -45,8 +45,8 @@ jobs:
         uses: SonarSource/unified-dogfooding-actions/run-iris@v1
         with:
           primary_project_key: org.sonarsource.analyzer-commons:sonar-analyzer-commons-parent
-          primary_platform: Next
+          primary_platform: SQC-EU
           shadow1_project_key: org.sonarsource.analyzer-commons:sonar-analyzer-commons-parent
-          shadow1_platform: SQC-EU
+          shadow1_platform: Next
           shadow2_project_key: org.sonarsource.analyzer-commons:sonar-analyzer-commons-parent
           shadow2_platform: SQC-US

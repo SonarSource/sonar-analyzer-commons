@@ -318,7 +318,7 @@ jobs:
           jf rt build-publish "$BUILD_NAME" "$BUILD_NUMBER"
 
   analysis:
-    name: NEXT analysis
+    name: SonarQube Cloud analysis
     needs: build
     # Match build-maven's should_scan policy; other refs only build and deploy.
     if: >-
@@ -345,7 +345,8 @@ jobs:
         with:
           deploy: false
           skip-build: true
-          sonar-platform: next
+          sonar-platform: sqc-eu
+          maven-args: -Dsonar.organization=sonarsource
           artifactory-reader-role: private-reader
 
   promote:
