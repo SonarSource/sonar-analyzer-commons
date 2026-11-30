@@ -62,12 +62,17 @@ public class ProfileGeneratorTempFileTest {
   public void non_posix_fallback_restricts_permissions() throws Exception {
     FileSystem real = FileSystems.getDefault();
     Path target = Files.createTempFile("profile-test", ".xml");
+    File targetFile = target.toFile();
+    // Path.toFile() refuses paths whose file system differs from FileSystems.getDefault(),
+    // which is replaced below, so the created temp path is stubbed to return the real File.
+    Path stubbedPath = Mockito.mock(Path.class);
+    Mockito.when(stubbedPath.toFile()).thenReturn(targetFile);
     try {
       File result;
       try (MockedStatic<FileSystems> fsMock = Mockito.mockStatic(FileSystems.class, Mockito.CALLS_REAL_METHODS);
            MockedStatic<Files> filesMock = Mockito.mockStatic(Files.class, Mockito.CALLS_REAL_METHODS)) {
         fsMock.when(FileSystems::getDefault).thenReturn(new NonPosixFileSystem(real));
-        filesMock.when(() -> Files.createTempFile(ArgumentMatchers.eq("profile"), ArgumentMatchers.eq(".xml"))).thenReturn(target);
+        filesMock.when(() -> Files.createTempFile(ArgumentMatchers.eq("profile"), ArgumentMatchers.eq(".xml"))).thenReturn(stubbedPath);
 
         ProfileGenerator.RulesConfiguration rulesConfiguration = new ProfileGenerator.RulesConfiguration()
           .add("S1", "p", "v");
@@ -75,7 +80,7 @@ public class ProfileGeneratorTempFileTest {
       }
 
       assertThat(result)
-        .isEqualTo(target.toFile())
+        .isEqualTo(targetFile)
         .canRead()
         .canWrite();
 
@@ -91,11 +96,14 @@ public class ProfileGeneratorTempFileTest {
     FileSystem real = FileSystems.getDefault();
     Path missing = real.getPath(System.getProperty("java.io.tmpdir"), "profile-missing-" + System.nanoTime() + ".xml");
     assertThat(missing).doesNotExist();
+    File missingFile = missing.toFile();
+    Path stubbedPath = Mockito.mock(Path.class);
+    Mockito.when(stubbedPath.toFile()).thenReturn(missingFile);
 
     try (MockedStatic<FileSystems> fsMock = Mockito.mockStatic(FileSystems.class, Mockito.CALLS_REAL_METHODS);
          MockedStatic<Files> filesMock = Mockito.mockStatic(Files.class, Mockito.CALLS_REAL_METHODS)) {
       fsMock.when(FileSystems::getDefault).thenReturn(new NonPosixFileSystem(real));
-      filesMock.when(() -> Files.createTempFile(ArgumentMatchers.eq("profile"), ArgumentMatchers.eq(".xml"))).thenReturn(missing);
+      filesMock.when(() -> Files.createTempFile(ArgumentMatchers.eq("profile"), ArgumentMatchers.eq(".xml"))).thenReturn(stubbedPath);
 
       ProfileGenerator.RulesConfiguration rulesConfiguration = new ProfileGenerator.RulesConfiguration()
         .add("S1", "p", "v");
