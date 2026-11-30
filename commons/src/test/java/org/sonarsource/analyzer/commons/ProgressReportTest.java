@@ -29,9 +29,9 @@ import org.slf4j.event.Level;
 import org.sonar.api.testfixtures.log.LogTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 public class ProgressReportTest {
@@ -117,7 +117,8 @@ public class ProgressReportTest {
 
     report.cancel();
 
-    verify(logger, atLeast(1)).info(anyString());
+    verify(logger).info("1 source file to be analyzed");
+    verify(logger, never()).info("1/1 source file has been analyzed");
   }
 
   @Test(timeout = 5000)
