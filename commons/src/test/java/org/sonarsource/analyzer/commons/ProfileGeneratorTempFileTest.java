@@ -49,7 +49,7 @@ public class ProfileGeneratorTempFileTest {
       .add("S1", "p", "v");
     File file = ProfileGenerator.generateProfile("js", "repo", rulesConfiguration, Set.of("S1"));
 
-    assertThat(Files.getPosixFilePermissions(file.toPath())).isEqualTo(PosixFilePermissions.fromString("rwx------"));
+    assertThat(Files.getPosixFilePermissions(file.toPath())).isEqualTo(PosixFilePermissions.fromString("rw-------"));
     assertThat(file.getName()).startsWith("profile").endsWith(".xml");
 
     String content = Files.readAllLines(file.toPath()).stream().collect(Collectors.joining());

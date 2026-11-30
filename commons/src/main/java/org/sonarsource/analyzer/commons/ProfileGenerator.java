@@ -96,19 +96,22 @@ public class ProfileGenerator {
 
     boolean posixSupported = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
     FileAttribute<?>[] attrs = posixSupported
-      ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))}
+      ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))}
       : new FileAttribute<?>[0];
     File file = Files.createTempFile(PROFILE, TEMP_FILE_SUFFIX, attrs).toFile();
+    file.deleteOnExit();
     if (!posixSupported) {
-      boolean permissionsSet = file.setReadable(true, true);
-      permissionsSet = file.setWritable(true, true) && permissionsSet;
-      permissionsSet = file.setExecutable(true, true) && permissionsSet;
+      boolean permissionsSet = file.setReadable(false, false)
+        && file.setReadable(true, true)
+        && file.setWritable(false, false)
+        && file.setWritable(true, true)
+        && file.setExecutable(false, false);
       if (!permissionsSet) {
+        Files.deleteIfExists(file.toPath());
         throw new IOException("Unable to restrict permissions on temporary file " + file);
       }
     }
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
-    file.deleteOnExit();
     return file;
 
   }
