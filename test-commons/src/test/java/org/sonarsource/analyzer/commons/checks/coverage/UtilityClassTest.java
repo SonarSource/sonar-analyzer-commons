@@ -38,6 +38,8 @@ public class UtilityClassTest {
 
   @Test
   public void error_if_several_constructors() {
+    // Constructors are only inspected via reflection by UtilityClass.assertGoodPractice
+    @SuppressWarnings("java:S1144")
     final class Utils {
       private Utils() {
         // no-op: only needed to create a second constructor for this test
