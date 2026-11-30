@@ -24,7 +24,10 @@ import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -42,6 +45,8 @@ public class ProfileGenerator {
 
   private static final JsonParser jsonParser = new JsonParser();
   private static final int QUERY_PAGE_SIZE = 500;
+  private static final String PROFILE = "profile";
+  private static final String TEMP_FILE_SUFFIX = ".xml";
 
   private ProfileGenerator() {
   }
@@ -62,7 +67,7 @@ public class ProfileGenerator {
     XMLStreamWriter xml = output.createXMLStreamWriter(stringWriter);
 
     xml.writeStartDocument("UTF-8", "1.0");
-    xml.writeStartElement("profile");
+    xml.writeStartElement(PROFILE);
     el(xml, "name", "rules");
     el(xml, "language", language);
 
@@ -89,9 +94,24 @@ public class ProfileGenerator {
     xml.writeEndElement();
     xml.writeEndDocument();
 
-    File file = File.createTempFile("profile", ".xml");
-    Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
+    boolean posixSupported = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+    FileAttribute<?>[] attrs = posixSupported
+      ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))}
+      : new FileAttribute<?>[0];
+    File file = Files.createTempFile(PROFILE, TEMP_FILE_SUFFIX, attrs).toFile();
     file.deleteOnExit();
+    if (!posixSupported) {
+      boolean permissionsSet = file.setReadable(false, false)
+        && file.setReadable(true, true)
+        && file.setWritable(false, false)
+        && file.setWritable(true, true)
+        && file.setExecutable(false, false);
+      if (!permissionsSet) {
+        Files.deleteIfExists(file.toPath());
+        throw new IOException("Unable to restrict permissions on temporary file " + file);
+      }
+    }
+    Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
     return file;
 
   }
@@ -144,7 +164,7 @@ public class ProfileGenerator {
   }
 
   public static class RulesConfiguration {
-    private Map<String, List<Parameter>> config = new HashMap<>();
+    private final Map<String, List<Parameter>> config = new HashMap<>();
 
     public RulesConfiguration add(String ruleKey, String parameterKey, String parameterValue) {
       List<Parameter> ruleConfiguration = this.config.computeIfAbsent(ruleKey, k -> new ArrayList<>());
