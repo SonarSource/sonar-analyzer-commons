@@ -104,7 +104,7 @@ public class ProfileGenerator {
 
   private static File createSecureTempFile(String prefix, String suffix) throws IOException {
     if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-      FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+      FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
       return Files.createTempFile(prefix, suffix, attr).toFile();
     }
     // On non-POSIX systems (e.g. Windows), java.io.tmpdir is already a per-user directory
@@ -112,8 +112,13 @@ public class ProfileGenerator {
     // instead of relying on the implicit default temp directory.
     Path dir = Paths.get(System.getProperty("java.io.tmpdir"));
     File f = Files.createTempFile(dir, prefix, suffix).toFile();
-    if (!(f.setReadable(true, true) && f.setWritable(true, true) && f.setExecutable(true, true))) {
-      throw new IOException("Unable to restrict permissions of temporary file " + f);
+    // Revoke access for everyone, then grant read/write back to the owner only. Revoking read access is best effort:
+    // java.io.File cannot remove read access on Windows (the call returns false), where the per-user directory protects the file.
+    boolean othersReadRevoked = f.setReadable(false, false);
+    if (!(f.setWritable(false, false) && f.setReadable(true, true) && f.setWritable(true, true))) {
+      Files.deleteIfExists(f.toPath());
+      String readDetail = othersReadRevoked ? "" : " (read access of other users could not be revoked either)";
+      throw new IOException("Unable to set owner-only read/write permissions on temporary file " + f + readDetail);
     }
     return f;
   }
