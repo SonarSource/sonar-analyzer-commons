@@ -89,7 +89,7 @@ public class ProfileGenerator {
     xml.writeEndElement();
     xml.writeEndDocument();
 
-    File file = File.createTempFile("profile", ".xml");
+    File file = Files.createTempFile("profile", ".xml").toFile();
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
     file.deleteOnExit();
     return file;
