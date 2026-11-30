@@ -61,7 +61,10 @@ public class ProfileGeneratorTempFileTest {
   @Test
   public void non_posix_fallback_restricts_permissions() throws Exception {
     FileSystem real = FileSystems.getDefault();
+    // The fallback is exercised through a fake non-POSIX file system, but the real permissions are checked on a POSIX host.
+    Assume.assumeTrue(real.supportedFileAttributeViews().contains("posix"));
     Path target = Files.createTempFile("profile-test", ".xml");
+    Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rwxrwxrwx"));
     File targetFile = target.toFile();
     // Path.toFile() refuses paths whose file system differs from FileSystems.getDefault(),
     // which is replaced below, so the created temp path is stubbed to return the real File.
@@ -83,6 +86,7 @@ public class ProfileGeneratorTempFileTest {
         .isEqualTo(targetFile)
         .canRead()
         .canWrite();
+      assertThat(Files.getPosixFilePermissions(target)).isEqualTo(PosixFilePermissions.fromString("rw-------"));
 
       String content = Files.readAllLines(result.toPath()).stream().collect(Collectors.joining());
       assertThat(content).contains("<key>S1</key>");

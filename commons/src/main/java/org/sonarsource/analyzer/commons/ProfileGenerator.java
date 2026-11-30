@@ -101,14 +101,16 @@ public class ProfileGenerator {
     File file = Files.createTempFile(PROFILE, TEMP_FILE_SUFFIX, attrs).toFile();
     file.deleteOnExit();
     if (!posixSupported) {
-      boolean permissionsSet = file.setReadable(false, false)
-        && file.setReadable(true, true)
-        && file.setWritable(false, false)
-        && file.setWritable(true, true)
-        && file.setExecutable(false, false);
-      if (!permissionsSet) {
+      // Removing access is best effort: some file systems (e.g. Windows) cannot revoke read or execute
+      // permissions and always report failure, so only owner read/write access is mandatory.
+      boolean othersAccessRemoved = file.setReadable(false, false);
+      othersAccessRemoved &= file.setWritable(false, false);
+      othersAccessRemoved &= file.setExecutable(false, false);
+      boolean ownerAccess = file.setReadable(true, true) && file.setWritable(true, true);
+      if (!ownerAccess) {
         Files.deleteIfExists(file.toPath());
-        throw new IOException("Unable to restrict permissions on temporary file " + file);
+        throw new IOException("Unable to restrict permissions on temporary file " + file
+          + (othersAccessRemoved ? "" : " (removing access for other users is not supported)"));
       }
     }
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
