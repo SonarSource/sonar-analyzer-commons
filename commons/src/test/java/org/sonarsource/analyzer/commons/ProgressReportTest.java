@@ -29,6 +29,7 @@ import org.slf4j.event.Level;
 import org.sonar.api.testfixtures.log.LogTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -39,7 +40,7 @@ public class ProgressReportTest {
   public LogTester logTester = new LogTester().setLevel(Level.TRACE);
 
   @Test(timeout = 5000)
-  public void testSonarLogger() throws Exception {
+  public void testSonarLogger() {
     ProgressReport report = new ProgressReport(ProgressReportTest.class.getName(), 100);
 
     report.start(Arrays.asList("foo.java", "foo.java"));
@@ -115,6 +116,8 @@ public class ProgressReportTest {
     waitForMessage(logger);
 
     report.cancel();
+
+    verify(logger, atLeast(1)).info(anyString());
   }
 
   @Test(timeout = 5000)

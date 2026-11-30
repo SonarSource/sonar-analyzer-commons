@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 public class ProgressReport implements Runnable {
 
   private final long period;
+  @SuppressWarnings("java:S1312")
   private final Logger logger;
   private long count;
   private long currentFileNumber = -1;
