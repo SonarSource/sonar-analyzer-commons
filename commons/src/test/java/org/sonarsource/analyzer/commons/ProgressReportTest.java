@@ -118,7 +118,9 @@ public class ProgressReportTest {
 
     ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
     verify(logger, atLeast(1)).info(captor.capture());
-    assertThat(captor.getAllValues()).contains("1 source file to be analyzed");
+    assertThat(captor.getAllValues())
+      .contains("1 source file to be analyzed")
+      .doesNotContain("1/1 source file has been analyzed");
   }
 
   @Test(timeout = 5000)
