@@ -54,20 +54,25 @@ public class RegexTranslator {
         continue;
       }
       String atom;
-      if (c == '\\') {
-        int end = readEscape(regex, i);
-        atom = regex.substring(i, end);
-        i = end;
-      } else if (c == '[') {
-        int end = readClassEnd(regex, i);
-        atom = regex.substring(i, end);
-        i = end;
-      } else if (c == '(') {
-        atom = translateGroup(regex, i);
-        i = matchingParen(regex, i) + 1;
-      } else {
-        atom = String.valueOf(c);
-        i++;
+      switch (c) {
+        case '\\' -> {
+          int end = readEscape(regex, i);
+          atom = regex.substring(i, end);
+          i = end;
+        }
+        case '[' -> {
+          int end = readClassEnd(regex, i);
+          atom = regex.substring(i, end);
+          i = end;
+        }
+        case '(' -> {
+          atom = translateGroup(regex, i);
+          i = matchingParen(regex, i) + 1;
+        }
+        default -> {
+          atom = String.valueOf(c);
+          i++;
+        }
       }
       RegexTranslator.Quantifier q = readQuantifier(regex, i);
       if (q == null) {
@@ -191,21 +196,21 @@ public class RegexTranslator {
     int n = re.length();
     while (i < n) {
       char c = re.charAt(i);
-      if (c == '\\') {
-        i += 2;
-      } else if (c == '[') {
-        i = readClassEnd(re, i);
-      } else if (c == '(') {
-        depth++;
-        i++;
-      } else if (c == ')') {
-        depth--;
-        if (depth == 0) {
-          return i;
+      switch (c) {
+        case '\\' -> i += 2;
+        case '[' -> i = readClassEnd(re, i);
+        case '(' -> {
+          depth++;
+          i++;
         }
-        i++;
-      } else {
-        i++;
+        case ')' -> {
+          depth--;
+          if (depth == 0) {
+            return i;
+          }
+          i++;
+        }
+        default -> i = i + 1;
       }
     }
     throw new IllegalStateException("Unbalanced parentheses in regex: " + re);
@@ -224,12 +229,12 @@ public class RegexTranslator {
     }
     while (j < n) {
       char c = re.charAt(j);
-      if (c == '\\') {
-        j += 2;
-      } else if (c == ']') {
-        return j + 1;
-      } else {
-        j++;
+      switch (c) {
+        case '\\' -> j += 2;
+        case ']' -> {
+          return j + 1;
+        }
+        default -> j = j + 1;
       }
     }
     return n;
@@ -244,23 +249,27 @@ public class RegexTranslator {
     char c = re.charAt(i);
     String base;
     int after;
-    if (c == '*' || c == '+' || c == '?') {
-      base = String.valueOf(c);
-      after = i + 1;
-    } else if (c == '{') {
-      int close = re.indexOf('}', i);
-      if (close < 0) {
+    switch (c) {
+      case '*', '+', '?' -> {
+        base = String.valueOf(c);
+        after = i + 1;
+      }
+      case '{' -> {
+        int close = re.indexOf('}', i);
+        if (close < 0) {
+          return null;
+        }
+        String content = re.substring(i + 1, close);
+        // Only digit/comma content is a quantifier; anything else means '{' is a literal.
+        if (!content.matches("\\d+(,\\d*)?")) {
+          return null;
+        }
+        base = re.substring(i, close + 1);
+        after = close + 1;
+      }
+      default -> {
         return null;
       }
-      String content = re.substring(i + 1, close);
-      // Only digit/comma content is a quantifier; anything else means '{' is a literal.
-      if (!content.matches("\\d+(,\\d*)?")) {
-        return null;
-      }
-      base = re.substring(i, close + 1);
-      after = close + 1;
-    } else {
-      return null;
     }
     boolean lazy = false;
     if (after < n && re.charAt(after) == '+') {

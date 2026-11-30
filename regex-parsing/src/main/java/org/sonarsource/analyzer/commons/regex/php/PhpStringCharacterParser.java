@@ -111,13 +111,11 @@ public abstract class PhpStringCharacterParser implements CharacterParser {
 
     SourceCharacter parsePhpEscapeSequence() {
       char charAfterBackslash = sourceText.charAt(index + 1);
-      if (charAfterBackslash == '\'') {
-        return createCharAndUpdateIndex('\'', 2);
-      } else if (charAfterBackslash == '\\') {
-        return createCharAndUpdateIndex('\\', 2);
-      } else {
-        return createCharAndUpdateIndex('\\', 1);
-      }
+      return switch (charAfterBackslash) {
+        case '\'' -> createCharAndUpdateIndex('\'', 2);
+        case '\\' -> createCharAndUpdateIndex('\\', 2);
+        default -> createCharAndUpdateIndex('\\', 1);
+      };
     }
   }
 
