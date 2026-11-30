@@ -24,7 +24,13 @@ import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -89,11 +95,27 @@ public class ProfileGenerator {
     xml.writeEndElement();
     xml.writeEndDocument();
 
-    File file = File.createTempFile("profile", ".xml");
+    File file = createSecureTempFile("profile", ".xml");
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
     file.deleteOnExit();
     return file;
 
+  }
+
+  private static File createSecureTempFile(String prefix, String suffix) throws IOException {
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+      return Files.createTempFile(prefix, suffix, attr).toFile();
+    }
+    // On non-POSIX systems (e.g. Windows), java.io.tmpdir is already a per-user directory
+    // (%USERPROFILE%\AppData\Local\Temp), not one shared by other users, so it is safe to use it explicitly
+    // instead of relying on the implicit default temp directory.
+    Path dir = Paths.get(System.getProperty("java.io.tmpdir"));
+    File f = Files.createTempFile(dir, prefix, suffix).toFile();
+    if (!(f.setReadable(true, true) && f.setWritable(true, true) && f.setExecutable(true, true))) {
+      throw new IOException("Unable to restrict permissions of temporary file " + f);
+    }
+    return f;
   }
 
   private static void el(XMLStreamWriter xml, String name, String text) throws XMLStreamException {
@@ -144,7 +166,7 @@ public class ProfileGenerator {
   }
 
   public static class RulesConfiguration {
-    private Map<String, List<Parameter>> config = new HashMap<>();
+    private final Map<String, List<Parameter>> config = new HashMap<>();
 
     public RulesConfiguration add(String ruleKey, String parameterKey, String parameterValue) {
       List<Parameter> ruleConfiguration = this.config.computeIfAbsent(ruleKey, k -> new ArrayList<>());
