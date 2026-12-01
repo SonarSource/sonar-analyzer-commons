@@ -181,6 +181,7 @@ public final class CleartextProtocolFilter {
     "http://adnovum.ch/nevisidm/ws",
     "http://auth0.com/oauth/grant-type",
     "http://bigcontent.io/cms/schema",
+    "http://checklists.nist.gov/xccdf/",
     "http://cv.iptc.org/newscodes/digitalsourcetype",
     "http://cyclonedx.org/schema/",
     "http://dashif.org/guidelines",
