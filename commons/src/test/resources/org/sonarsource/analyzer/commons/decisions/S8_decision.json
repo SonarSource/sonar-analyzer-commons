@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "question": "Is this field unused?",
+  "instructions": "Answer from the facts only.",
+  "facts": {},
+  "policy": "prefer_false_positive"
+}

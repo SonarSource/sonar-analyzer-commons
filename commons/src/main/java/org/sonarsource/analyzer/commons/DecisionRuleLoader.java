@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,40 +54,67 @@ public class DecisionRuleLoader {
   }
 
   /**
-   * Declares the decision of each rule that has a decision file. A rule without one is skipped. An unreadable or invalid file is logged and
-   * skipped, so that the candidates of that rule take the fallback of their kind instead of failing the analysis.
+   * Adds to {@code repository} the decision of each rule that has a decision file, as {@link RuleMetadataLoader#addRulesByRuleKey} adds
+   * rules to a rules repository. A rule without a file is skipped. An unreadable or invalid file is logged and skipped, so that the
+   * candidates of that rule take the fallback of their kind instead of failing the analysis. The caller calls
+   * {@link NewDecisionRepository#done()} once it has added all its decision rules.
    */
-  public void addDecisionRules(DecisionRulesDefinition.Context context, String repositoryKey, Collection<String> ruleKeys) {
-    NewDecisionRepository repository = context.createRepository(repositoryKey);
+  public void addDecisionRules(NewDecisionRepository repository, Collection<String> ruleKeys) {
     for (String ruleKey : new LinkedHashSet<>(ruleKeys)) {
-      String path = "/" + resourceFolder + "/" + ruleKey + "_decision.json";
-      if (DecisionRuleLoader.class.getResource(path) != null) {
-        try {
-          // Parse the entire file before adding a rule to the repository builder.
-          Decision decision = parseDecision(jsonParser.parseOrdered(Resources.toString(path, UTF_8)));
-          decision.declare(repository.createRule(ruleKey));
-        } catch (IOException | RuntimeException e) {
-          LOG.warn("Invalid decision file {}: {}", path, e.getMessage());
-        }
-      }
+      read("/" + resourceFolder + "/" + ruleKey + "_decision.json").ifPresent(decision -> decision.declare(repository.createRule(ruleKey)));
     }
-    repository.done();
   }
 
+  private Optional<Decision> read(String path) {
+    if (DecisionRuleLoader.class.getResource(path) == null) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(parseDecision(jsonParser.parseOrdered(Resources.toString(path, UTF_8))));
+    } catch (IOException | RuntimeException e) {
+      LOG.warn("Invalid decision file {}: {}", path, e.getMessage());
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Checks everything the repository builder checks: a rule created from an invalid file would stay incomplete and make
+   * {@link NewDecisionRepository#done()} fail the analysis.
+   */
   private static Decision parseDecision(Map<String, Object> decision) {
     int version = get(decision, "version", Number.class).intValue();
-    String question = get(decision, "question", String.class);
-    String instructions = get(decision, "instructions", String.class);
+    check(version > 0, "'version' must be positive");
+    String question = notBlank(get(decision, "question", String.class), "'question'");
+    String instructions = notBlank(get(decision, "instructions", String.class), "'instructions'");
     Policy policy = Policy.valueOf(get(decision, "policy", String.class).toUpperCase(Locale.ROOT));
     Map<String, String> facts = new LinkedHashMap<>();
-    get(decision, "facts", Map.class).forEach((name, fact) -> facts.put((String) name, get((Map<?, ?>) fact, "description", String.class)));
-    String[] keyFacts = decision.containsKey("keyFacts")
-      ? ((List<?>) get(decision, "keyFacts", List.class)).stream().map(String.class::cast).toArray(String[]::new)
-      : null;
-    Double threshold = decision.containsKey("confidenceThresholdOverride")
-      ? get(decision, "confidenceThresholdOverride", Number.class).doubleValue()
-      : null;
+    get(decision, "facts", Map.class).forEach((name, fact) -> facts.put(
+      notBlank((String) name, "a fact name"),
+      notBlank(get((Map<?, ?>) fact, "description", String.class), "the description of fact '" + name + "'")));
+    check(!facts.isEmpty(), "'facts' must not be empty");
+    String[] keyFacts = null;
+    if (decision.containsKey("keyFacts")) {
+      keyFacts = ((List<?>) get(decision, "keyFacts", List.class)).stream().map(String.class::cast).toArray(String[]::new);
+      check(keyFacts.length > 0, "'keyFacts' must not be empty");
+      check(facts.keySet().containsAll(List.of(keyFacts)), "'keyFacts' must be declared facts");
+    }
+    Double threshold = null;
+    if (decision.containsKey("confidenceThresholdOverride")) {
+      threshold = get(decision, "confidenceThresholdOverride", Number.class).doubleValue();
+      check(threshold > 0 && threshold <= 1, "'confidenceThresholdOverride' must be in (0, 1]");
+    }
     return new Decision(version, question, instructions, policy, facts, keyFacts, threshold);
+  }
+
+  private static String notBlank(String value, String name) {
+    check(!value.isBlank(), name + " must not be blank");
+    return value;
+  }
+
+  private static void check(boolean condition, String message) {
+    if (!condition) {
+      throw new IllegalArgumentException(message);
+    }
   }
 
   private record Decision(int version, String question, String instructions, Policy policy, Map<String, String> facts,

@@ -16,15 +16,12 @@
  */
 package org.sonarsource.analyzer.commons;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.Rule;
 import org.junit.Test;
 import org.slf4j.event.Level;
-import org.sonar.api.batch.rule.decision.DecisionRulesDefinition;
-import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.DecisionRepository;
 import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRepository;
 import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRule;
 import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy;
@@ -32,6 +29,7 @@ import org.sonar.api.rule.RuleKey;
 import org.sonar.api.testfixtures.log.LogTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
 public class DecisionRuleLoaderTest {
@@ -41,15 +39,15 @@ public class DecisionRuleLoaderTest {
   @Rule
   public LogTester logTester = new LogTester().setLevel(Level.WARN);
 
-  private final RecordingContext context = new RecordingContext();
+  private final RecordingRepository repository = new RecordingRepository("repo");
   private final DecisionRuleLoader loader = new DecisionRuleLoader(RESOURCE_FOLDER);
 
   @Test
   public void declares_every_field_and_keeps_the_order_of_the_facts() {
-    loader.addDecisionRules(context, "repo", List.of("S1"));
+    loader.addDecisionRules(repository, List.of("S1"));
 
-    assertThat(context.saved).hasSize(1);
-    RecordedRule rule = context.saved.get(0);
+    assertThat(repository.rules).hasSize(1);
+    RecordedRule rule = repository.rules.get("S1");
     assertThat(rule.ruleKey).isEqualTo(RuleKey.of("repo", "S1"));
     assertThat(rule.version).isEqualTo(2);
     assertThat(rule.question).isEqualTo("Is this finding a true positive?");
@@ -66,10 +64,10 @@ public class DecisionRuleLoaderTest {
 
   @Test
   public void leaves_optional_fields_unset() {
-    loader.addDecisionRules(context, "repo", List.of("S2"));
+    loader.addDecisionRules(repository, List.of("S2"));
 
-    assertThat(context.saved).hasSize(1);
-    RecordedRule rule = context.saved.get(0);
+    assertThat(repository.rules).hasSize(1);
+    RecordedRule rule = repository.rules.get("S2");
     assertThat(rule.policy).isEqualTo(Policy.PREFER_FALSE_POSITIVE);
     assertThat(rule.keyFacts).isNull();
     assertThat(rule.confidenceThreshold).isNull();
@@ -77,17 +75,36 @@ public class DecisionRuleLoaderTest {
 
   @Test
   public void skips_rules_without_a_decision_file_and_declares_each_rule_once() {
-    loader.addDecisionRules(context, "repo", List.of("S6", "S2", "S2"));
+    loader.addDecisionRules(repository, List.of("S6", "S2", "S2"));
 
-    assertThat(context.saved).extracting(rule -> rule.ruleKey).containsExactly(RuleKey.of("repo", "S2"));
+    assertThat(repository.rules).containsOnlyKeys("S2");
     assertThat(logTester.logs()).isEmpty();
   }
 
   @Test
-  public void logs_and_skips_invalid_decision_files() {
-    loader.addDecisionRules(context, "repo", List.of("S3", "S4", "S5", "S2"));
+  public void adds_to_the_repository_of_the_caller_without_completing_it() {
+    repository.createRule("S1");
 
-    assertThat(context.saved).extracting(rule -> rule.ruleKey).containsExactly(RuleKey.of("repo", "S2"));
+    loader.addDecisionRules(repository, List.of("S2"));
+
+    assertThat(repository.rules).containsOnlyKeys("S1", "S2");
+    assertThat(repository.done).isFalse();
+  }
+
+  @Test
+  public void does_not_hide_a_rule_already_declared_in_the_repository() {
+    loader.addDecisionRules(repository, List.of("S2"));
+
+    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S2")))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessage("Duplicate rule S2");
+  }
+
+  @Test
+  public void logs_and_skips_unreadable_decision_files() {
+    loader.addDecisionRules(repository, List.of("S3", "S4", "S5", "S2"));
+
+    assertThat(repository.rules).containsOnlyKeys("S2");
     assertThat(logTester.logs(Level.WARN)).containsExactly(
       "Invalid decision file /" + RESOURCE_FOLDER + "/S3_decision.json: No enum constant "
         + "org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy.PREFER_NOTHING",
@@ -95,39 +112,40 @@ public class DecisionRuleLoaderTest {
       "Invalid decision file /" + RESOURCE_FOLDER + "/S5_decision.json: 'version' must be a number");
   }
 
-  private static class RecordingContext implements DecisionRulesDefinition.Context {
-    private final List<RecordedRule> saved = new ArrayList<>();
+  @Test
+  public void logs_and_skips_decision_files_that_the_repository_would_reject_without_creating_their_rule() {
+    loader.addDecisionRules(repository, List.of("S7", "S8", "S9", "S10", "S11", "S2"));
 
-    @Override
-    public NewDecisionRepository createRepository(String repositoryKey) {
-      return new NewDecisionRepository() {
-        private final Map<RuleKey, RecordedRule> rules = new LinkedHashMap<>();
+    assertThat(repository.rules).containsOnlyKeys("S2");
+    assertThat(logTester.logs(Level.WARN)).containsExactly(
+      "Invalid decision file /" + RESOURCE_FOLDER + "/S7_decision.json: 'version' must be positive",
+      "Invalid decision file /" + RESOURCE_FOLDER + "/S8_decision.json: 'facts' must not be empty",
+      "Invalid decision file /" + RESOURCE_FOLDER + "/S9_decision.json: 'keyFacts' must be declared facts",
+      "Invalid decision file /" + RESOURCE_FOLDER + "/S10_decision.json: 'confidenceThresholdOverride' must be in (0, 1]",
+      "Invalid decision file /" + RESOURCE_FOLDER + "/S11_decision.json: 'instructions' must not be blank");
+  }
 
-        @Override
-        public NewDecisionRule createRule(String ruleKey) {
-          RuleKey key = RuleKey.of(repositoryKey, ruleKey);
-          RecordedRule rule = new RecordedRule(key);
-          if (rules.putIfAbsent(key, rule) != null) {
-            throw new IllegalArgumentException("Duplicate rule " + key);
-          }
-          return rule;
-        }
+  private static class RecordingRepository implements NewDecisionRepository {
+    private final String key;
+    private final Map<String, RecordedRule> rules = new LinkedHashMap<>();
+    private boolean done;
 
-        @Override
-        public void done() {
-          saved.addAll(rules.values());
-        }
-      };
+    private RecordingRepository(String key) {
+      this.key = key;
     }
 
     @Override
-    public DecisionRepository repository(String repositoryKey) {
-      return null;
+    public NewDecisionRule createRule(String ruleKey) {
+      RecordedRule rule = new RecordedRule(RuleKey.of(key, ruleKey));
+      if (rules.putIfAbsent(ruleKey, rule) != null) {
+        throw new IllegalArgumentException("Duplicate rule " + ruleKey);
+      }
+      return rule;
     }
 
     @Override
-    public List<DecisionRepository> repositories() {
-      return List.of();
+    public void done() {
+      done = true;
     }
   }
 
