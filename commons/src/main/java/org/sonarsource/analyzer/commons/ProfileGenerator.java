@@ -24,7 +24,12 @@ import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -89,11 +94,22 @@ public class ProfileGenerator {
     xml.writeEndElement();
     xml.writeEndDocument();
 
-    File file = File.createTempFile("profile", ".xml");
+    File file = createPrivateTempFile();
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
     file.deleteOnExit();
     return file;
 
+  }
+
+  private static File createPrivateTempFile() throws IOException {
+    Path path;
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      FileAttribute<Set<PosixFilePermission>> ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
+      path = Files.createTempFile("profile", ".xml", ownerOnly);
+    } else {
+      path = Files.createTempFile("profile", ".xml");
+    }
+    return path.toFile();
   }
 
   private static void el(XMLStreamWriter xml, String name, String text) throws XMLStreamException {
