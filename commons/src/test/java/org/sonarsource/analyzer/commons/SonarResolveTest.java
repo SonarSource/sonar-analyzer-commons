@@ -129,6 +129,19 @@ class SonarResolveTest {
   private static Stream<Arguments> singleLineSuccessCases() {
     return Stream.of(
       arguments(
+        "sonar-resolve c:MC-AMD3_10.1 \"reason\"",
+        42,
+        new SonarResolve(42, 42, IssueResolution.Status.DEFAULT, Set.of(RuleKey.of("c", "MC-AMD3_10.1")), "reason")),
+      arguments(
+        "sonar-resolve [accept] c:MC-AMD3_10.1 \"reason\"",
+        42,
+        new SonarResolve(42, 42, IssueResolution.Status.DEFAULT, Set.of(RuleKey.of("c", "MC-AMD3_10.1")), "reason")),
+      arguments(
+        "sonar-resolve [fp] c:MC-AMD3_10.1,cpp:S100,c:MC-AMD3_10.2 \"reason\"",
+        42,
+        new SonarResolve(42, 42, IssueResolution.Status.FALSE_POSITIVE,
+          Set.of(RuleKey.of("c", "MC-AMD3_10.1"), RuleKey.of("cpp", "S100"), RuleKey.of("c", "MC-AMD3_10.2")), "reason")),
+      arguments(
         "sonar-resolve cpp:S100 \"line comment\"",
         42,
         new SonarResolve(42, 42, IssueResolution.Status.DEFAULT, Set.of(RuleKey.of("cpp", "S100")), "line comment")),
@@ -243,6 +256,15 @@ class SonarResolveTest {
 
   private static Stream<Arguments> multiLineSuccessCases() {
     return Stream.of(
+      arguments(
+        new String[] {
+          "sonar-resolve c:MC-AMD3_10.1,",
+          "cpp:S100 \"first",
+          "second\""
+        },
+        42,
+        new SonarResolve(42, 42, IssueResolution.Status.DEFAULT,
+          Set.of(RuleKey.of("c", "MC-AMD3_10.1"), RuleKey.of("cpp", "S100")), "first\nsecond")),
       arguments(
         new String[] {
           "SONAR-RESOLVE",
