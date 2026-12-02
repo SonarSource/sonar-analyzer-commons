@@ -167,6 +167,7 @@
     "http://adnovum.ch/nevisidm/ws",
     "http://auth0.com/oauth/grant-type/password-realm",
     "http://bigcontent.io/cms/schema",
+    "http://checklists.nist.gov/xccdf/1.2",
     "http://cv.iptc.org/newscodes/digitalsourcetype",
     "http://dashif.org/guidelines",
     "http://dashif.org/thumbnail_tile",
