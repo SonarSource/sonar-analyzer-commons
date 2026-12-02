@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "question": "Is this field unused?",
-  "instructions": " ",
-  "facts": {
-    "field": { "description": "The declaration of the field" }
-  },
-  "policy": "prefer_false_positive"
-}

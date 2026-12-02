@@ -35,7 +35,7 @@ import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Declares the decision rules whose {@code <rule key>_decision.json} files rule-api copied next to the rule metadata.
+ * Declares the decision rules whose {@code <rule key>.json} metadata carries a top-level {@code decision} object.
  * <p>
  * Only use it when the runtime API is 14.4 or later: {@link DecisionRulesDefinition} does not exist on older engines.
  */
@@ -54,25 +54,35 @@ public class DecisionRuleLoader {
   }
 
   /**
-   * Adds to {@code repository} the decision of each rule that has a decision file, as {@link RuleMetadataLoader#addRulesByRuleKey} adds
-   * rules to a rules repository. A rule without a file is skipped. An unreadable or invalid file is logged and skipped, so that the
-   * candidates of that rule take the fallback of their kind instead of failing the analysis. The caller calls
-   * {@link NewDecisionRepository#done()} once it has added all its decision rules.
+   * Adds to {@code repository} the decision of each rule whose metadata file has a {@code decision} object, as
+   * {@link RuleMetadataLoader#addRulesByRuleKey} adds rules to a rules repository. A rule without a metadata file or without a
+   * {@code decision} key is skipped. An unreadable or invalid specification is logged and skipped, so that the candidates of that rule
+   * take the fallback of their kind instead of failing the analysis. The caller calls {@link NewDecisionRepository#done()} once it has
+   * added all its decision rules.
    */
   public void addDecisionRules(NewDecisionRepository repository, Collection<String> ruleKeys) {
     for (String ruleKey : new LinkedHashSet<>(ruleKeys)) {
-      read("/" + resourceFolder + "/" + ruleKey + "_decision.json").ifPresent(decision -> decision.declare(repository.createRule(ruleKey)));
+      read("/" + resourceFolder + "/" + ruleKey + ".json").ifPresent(decision -> decision.declare(repository.createRule(ruleKey)));
     }
   }
 
+  @SuppressWarnings("unchecked")
   private Optional<Decision> read(String path) {
     if (DecisionRuleLoader.class.getResource(path) == null) {
       return Optional.empty();
     }
     try {
-      return Optional.of(parseDecision(jsonParser.parseOrdered(Resources.toString(path, UTF_8))));
+      Map<String, Object> metadata = jsonParser.parseOrdered(Resources.toString(path, UTF_8));
+      if (!metadata.containsKey("decision")) {
+        return Optional.empty();
+      }
+      Object rawDecision = metadata.get("decision");
+      if (!(rawDecision instanceof Map<?, ?>)) {
+        throw new IllegalArgumentException("'decision' must be an object");
+      }
+      return Optional.of(parseDecision((Map<String, Object>) rawDecision));
     } catch (IOException | RuntimeException e) {
-      LOG.warn("Invalid decision file {}: {}", path, e.getMessage());
+      LOG.warn("Invalid decision metadata in {}: {}", path, e.getMessage());
       return Optional.empty();
     }
   }
