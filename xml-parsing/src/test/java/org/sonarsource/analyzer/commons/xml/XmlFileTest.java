@@ -98,6 +98,16 @@ public class XmlFileTest {
   }
 
   @Test
+  public void children_returns_modifiable_list() {
+    XmlFile xmlFile = XmlFile.create("<a> <b/> <c/> </a>");
+    List<Node> children = XmlFile.children(xmlFile.getDocument().getFirstChild());
+
+    children.removeIf(child -> child.getNodeType() != Node.ELEMENT_NODE);
+
+    assertThat(children).extracting(Node::getNodeName).containsExactly("b", "c");
+  }
+
+  @Test
   public void testNodeAttribute() throws Exception {
     XmlFile xmlFile = XmlFile.create("""
       <a attr='foo'>

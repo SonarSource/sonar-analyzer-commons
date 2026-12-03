@@ -58,16 +58,18 @@ class JavaLoggerBridgeTest {
     StringBuilder logs = new StringBuilder();
 
     @Override
-    public void publish(LogRecord record) {
-      logs.append("[").append(record.getLevel().getName()).append("] ").append(record.getMessage()).append("\n");
+    public void publish(LogRecord logRecord) {
+      logs.append("[").append(logRecord.getLevel().getName()).append("] ").append(logRecord.getMessage()).append("\n");
     }
 
     @Override
     public void flush() {
+      // no-op: logs are stored in memory and do not need flushing
     }
 
     @Override
     public void close() throws SecurityException {
+      // no-op: no resources to release in this test handler
     }
 
   }

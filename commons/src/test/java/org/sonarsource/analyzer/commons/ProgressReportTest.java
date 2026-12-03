@@ -39,7 +39,7 @@ public class ProgressReportTest {
   public LogTester logTester = new LogTester().setLevel(Level.TRACE);
 
   @Test(timeout = 5000)
-  public void testSonarLogger() throws Exception {
+  public void testSonarLogger() {
     ProgressReport report = new ProgressReport(ProgressReportTest.class.getName(), 100);
 
     report.start(Arrays.asList("foo.java", "foo.java"));
@@ -115,6 +115,12 @@ public class ProgressReportTest {
     waitForMessage(logger);
 
     report.cancel();
+
+    ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+    verify(logger, atLeast(1)).info(captor.capture());
+    assertThat(captor.getAllValues())
+      .contains("1 source file to be analyzed")
+      .doesNotContain("1/1 source file has been analyzed");
   }
 
   @Test(timeout = 5000)
