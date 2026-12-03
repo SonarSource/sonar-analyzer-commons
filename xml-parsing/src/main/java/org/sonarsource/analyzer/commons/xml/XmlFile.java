@@ -19,10 +19,12 @@ package org.sonarsource.analyzer.commons.xml;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nullable;
@@ -199,7 +201,7 @@ public class XmlFile {
     }
     return IntStream.range(0, numberResults)
       .mapToObj(nodeList::item)
-      .toList();
+      .collect(Collectors.toCollection(ArrayList::new));
   }
 
   /**
