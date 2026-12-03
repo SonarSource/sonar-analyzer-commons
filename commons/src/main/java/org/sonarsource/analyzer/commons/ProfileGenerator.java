@@ -104,7 +104,7 @@ public class ProfileGenerator {
 
   private static File createSecureTempFile(String prefix, String suffix) throws IOException {
     if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-      FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+      FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
       return Files.createTempFile(prefix, suffix, attr).toFile();
     } else {
       // Non-POSIX platform: permissions are restricted to the owner right after creation below, so the brief
