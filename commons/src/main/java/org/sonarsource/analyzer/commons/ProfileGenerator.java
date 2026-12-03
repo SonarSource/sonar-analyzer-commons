@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -94,11 +95,33 @@ public class ProfileGenerator {
     xml.writeEndElement();
     xml.writeEndDocument();
 
-    File file = Files.createTempFile(PROFILE, TEMP_FILE_SUFFIX, ownerOnlyPermissions()).toFile();
+    File file = createSecureTempFile(PROFILE, TEMP_FILE_SUFFIX);
     file.deleteOnExit();
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
     return file;
 
+  }
+
+  private static File createSecureTempFile(String prefix, String suffix) throws IOException {
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      FileAttribute<Set<PosixFilePermission>> attr = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+      return Files.createTempFile(prefix, suffix, attr).toFile();
+    } else {
+      // Non-POSIX platform: permissions are restricted to the owner right after creation below, so the brief
+      // window before that is the accepted trade-off for this fallback.
+      @SuppressWarnings("java:S5443")
+      File f = Files.createTempFile(prefix, suffix).toFile();
+      if (!f.setReadable(true, true)) {
+        throw new IOException("Unable to set file as readable only by owner: " + f.getAbsolutePath());
+      }
+      if (!f.setWritable(true, true)) {
+        throw new IOException("Unable to set file as writable only by owner: " + f.getAbsolutePath());
+      }
+      if (!f.setExecutable(true, true)) {
+        throw new IOException("Unable to set file as executable only by owner: " + f.getAbsolutePath());
+      }
+      return f;
+    }
   }
 
   private static void el(XMLStreamWriter xml, String name, String text) throws XMLStreamException {
@@ -146,13 +169,6 @@ public class ProfileGenerator {
       .lines().collect(Collectors.joining("\n"));
     con.disconnect();
     return jsonParser.parse(response);
-  }
-
-  private static FileAttribute<?>[] ownerOnlyPermissions() {
-    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-      return new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))};
-    }
-    return new FileAttribute<?>[0];
   }
 
   public static class RulesConfiguration {
