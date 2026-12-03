@@ -289,7 +289,7 @@ public record SonarResolve(int directiveLine, int targetLine, IssueResolution.St
       }
 
       private static boolean isRuleKeyChar(char character) {
-        return Character.isLetterOrDigit(character) || character == ':' || character == '_' || character == '-';
+        return Character.isLetterOrDigit(character) || character == ':' || character == '_' || character == '-' || character == '.';
       }
 
       private static Character closingDelimiterFor(char openingDelimiter) {
