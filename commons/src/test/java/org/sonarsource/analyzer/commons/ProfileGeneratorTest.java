@@ -24,7 +24,9 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -32,6 +34,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import org.junit.Assume;
 import org.junit.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,6 +57,13 @@ public class ProfileGeneratorTest {
       "<parameter><key>isRegularExpression</key><value>true</value></parameter></parameters></rule>" +
       "<rule><repositoryKey>javascript</repositoryKey><key>S2762</key><priority>INFO</priority><parameters><parameter><key>threshold</key><value>1</value></parameter></parameters></rule>" +
       "</rules></profile>");
+  }
+
+  @Test
+  public void profile_file_is_owner_only_on_posix() throws Exception {
+    Assume.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    File profile = ProfileGenerator.generateProfile("js", "javascript", new ProfileGenerator.RulesConfiguration(), Collections.singleton("S101"));
+    assertThat(Files.getPosixFilePermissions(profile.toPath())).isEqualTo(PosixFilePermissions.fromString("rw-------"));
   }
 
   @Test

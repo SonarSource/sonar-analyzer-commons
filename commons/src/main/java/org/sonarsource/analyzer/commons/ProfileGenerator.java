@@ -24,10 +24,7 @@ import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
-import java.nio.file.attribute.FileAttribute;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -94,25 +91,8 @@ public class ProfileGenerator {
     xml.writeEndElement();
     xml.writeEndDocument();
 
-    boolean posixSupported = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
-    FileAttribute<?>[] attrs = posixSupported
-      ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))}
-      : new FileAttribute<?>[0];
-    File file = Files.createTempFile(PROFILE, TEMP_FILE_SUFFIX, attrs).toFile();
+    File file = Files.createTempFile(PROFILE, TEMP_FILE_SUFFIX).toFile();
     file.deleteOnExit();
-    if (!posixSupported) {
-      // Removing access is best effort: some file systems (e.g. Windows) cannot revoke read or execute
-      // permissions and always report failure, so only owner read/write access is mandatory.
-      boolean othersAccessRemoved = file.setReadable(false, false);
-      othersAccessRemoved &= file.setWritable(false, false);
-      othersAccessRemoved &= file.setExecutable(false, false);
-      boolean ownerAccess = file.setReadable(true, true) && file.setWritable(true, true);
-      if (!ownerAccess) {
-        Files.deleteIfExists(file.toPath());
-        throw new IOException("Unable to restrict permissions on temporary file " + file
-          + (othersAccessRemoved ? "" : " (removing access for other users is not supported)"));
-      }
-    }
     Files.write(file.toPath(), stringWriter.toString().getBytes(StandardCharsets.UTF_8));
     return file;
 
