@@ -189,7 +189,6 @@ jobs:
         with:
           secrets: |
             development/artifactory/token/{REPO_OWNER_NAME_DASH}-promoter access_token | PROMOTER_ACCESS_TOKEN;
-            development/team/languages/kv/data/nuget apikey | NUGET_API_KEY;
       - name: Download released NuGet package from Repox
         shell: bash
         env:
@@ -206,11 +205,17 @@ jobs:
           jf config use repox
           rm -rf nuget-release && mkdir nuget-release
           jf rt download --build="${BUILD_NAME}/${BUILD_NUMBER}" --flat "sonarsource-nuget-releases/*.nupkg" nuget-release/
+      - name: NuGet login
+        id: nuget-login
+        if: ${{ inputs.dryRun != true }}
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: SonarTech
       - name: Push NuGet package to nuget.org
         if: ${{ inputs.dryRun != true }}
         shell: bash
         env:
-          NUGET_API_KEY: ${{ fromJSON(steps.secrets.outputs.vault).NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           set -euo pipefail
           dotnet nuget push "nuget-release/*.nupkg" \
