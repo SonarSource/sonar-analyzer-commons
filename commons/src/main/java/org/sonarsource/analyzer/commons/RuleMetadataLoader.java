@@ -231,6 +231,10 @@ public class RuleMetadataLoader {
   }
 
   Map<String, Object> getMetadataFromFile(String ruleKey) {
+    return readMetadata(resourceFolder, ruleKey, jsonParser);
+  }
+
+  static Map<String, Object> readMetadata(String resourceFolder, String ruleKey, JsonParser jsonParser) {
     String jsonPath = resourceFolder + RESOURCE_SEP + ruleKey + ".json";
     try {
       return jsonParser.parse(Resources.toString(jsonPath, UTF_8));
