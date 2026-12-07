@@ -27,7 +27,7 @@ jobs:
     with:
       publishToBinaries: true
       mavenCentralSync: true
-      slackChannel: squad-analysis-platform-release
+      slackChannel: squad-analysis-platform-notifs
       version: ${{ inputs.version }}
       dryRun: ${{ inputs.dryRun == true }}
 
