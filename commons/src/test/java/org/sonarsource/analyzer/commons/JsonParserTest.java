@@ -38,7 +38,7 @@ public class JsonParserTest {
     Map<String, Object> map = new JsonParser().parse("{ \"z\": {\"b\": 1, \"a\": 2}, \"y\": [3, 1, 2], \"x\": 0 }");
     assertThat(map).containsOnlyKeys("z", "y", "x");
     assertThat(map.keySet()).containsExactly("z", "y", "x");
-    assertThat(map.get("y")).isEqualTo(List.of(3L, 1L, 2L));
+    assertThat((List<?>) map.get("y")).containsExactly(3L, 1L, 2L);
     assertThat(new ArrayList<Object>(((Map<?, ?>) map.get("z")).keySet())).containsExactly("b", "a");
   }
 

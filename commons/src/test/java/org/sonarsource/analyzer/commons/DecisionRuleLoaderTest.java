@@ -85,9 +85,10 @@ public class DecisionRuleLoaderTest {
 
   @Test
   public void does_not_hide_a_rule_already_declared_in_the_repository() {
-    loader.addDecisionRules(repository, List.of("S2"));
+    List<String> ruleKeys = List.of("S2");
+    loader.addDecisionRules(repository, ruleKeys);
 
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S2")))
+    assertThatThrownBy(() -> loader.addDecisionRules(repository, ruleKeys))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("Duplicate rule S2");
   }
