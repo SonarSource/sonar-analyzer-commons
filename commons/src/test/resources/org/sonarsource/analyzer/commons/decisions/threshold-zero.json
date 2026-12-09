@@ -1,0 +1,18 @@
+{
+  "title": "Rule threshold-zero",
+  "decision": {
+    "version": 1,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      },
+      "b": {
+        "description": "B"
+      }
+    },
+    "policy": "prefer_false_positive",
+    "confidenceThresholdOverride": 0
+  }
+}

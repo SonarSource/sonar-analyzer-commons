@@ -94,50 +94,49 @@ public class DecisionRuleLoaderTest {
 
   @Test
   public void fails_on_missing_or_unreadable_metadata_file() {
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S6")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Can't read resource: " + RESOURCE_FOLDER + "/S6.json");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S4")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Can't read resource: " + RESOURCE_FOLDER + "/S4.json");
+    assertFailure("S6", "Can't read resource: " + RESOURCE_FOLDER + "/S6.json");
+    assertFailure("S4", "Can't read resource: " + RESOURCE_FOLDER + "/S4.json");
   }
 
   @Test
   public void fails_on_invalid_decision_metadata() {
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S3")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid property: policy for rule: S3");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S5")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid decision metadata for rule S5: 'version' must be a number");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S13")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid property: decision for rule: S13");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S7")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid decision metadata for rule S7: 'version' must be positive");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S8")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid decision metadata for rule S8: 'facts' must not be empty");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S9")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid decision metadata for rule S9: 'keyFacts' must be declared facts");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S10")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid decision metadata for rule S10: 'confidenceThresholdOverride' must be in (0, 1]");
-
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, List.of("S11")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("Invalid decision metadata for rule S11: 'instructions' must not be blank");
+    assertInvalid("S13", "'decision' must be an object");
+    assertInvalid("decision-null", "'decision' must be an object");
+    assertInvalid("S5", "'version' must be a number");
+    assertInvalid("S7", "'version' must be positive");
+    assertInvalid("version-fraction", "'version' must be an integer");
+    assertInvalid("version-overflow", "'version' must be an integer");
+    assertInvalid("question-blank", "'question' must not be blank");
+    assertInvalid("S11", "'instructions' must not be blank");
+    assertInvalid("S3", "'policy' must be one of [PREFER_FALSE_POSITIVE, PREFER_FALSE_NEGATIVE]");
+    assertInvalid("policy-missing", "'policy' must be a string");
+    assertInvalid("facts-not-object", "'facts' must be a map");
+    assertInvalid("S8", "'facts' must not be empty");
+    assertInvalid("fact-not-object", "fact 'a' must be an object");
+    assertInvalid("fact-name-blank", "a fact name must not be blank");
+    assertInvalid("fact-description-missing", "'description' must be a string");
+    assertInvalid("fact-description-blank", "the description of fact 'a' must not be blank");
+    assertInvalid("key-facts-not-list", "'keyFacts' must be a list");
+    assertInvalid("key-facts-not-strings", "'keyFacts' entries must be strings");
+    assertInvalid("key-facts-empty", "'keyFacts' must not be empty");
+    assertInvalid("key-facts-duplicate", "'keyFacts' must not contain duplicates");
+    assertInvalid("S9", "'keyFacts' must be declared facts");
+    assertInvalid("threshold-not-number", "'confidenceThresholdOverride' must be a number");
+    assertInvalid("threshold-zero", "'confidenceThresholdOverride' must be in (0, 1]");
+    assertInvalid("S10", "'confidenceThresholdOverride' must be in (0, 1]");
 
     assertThat(repository.rules).isEmpty();
+  }
+
+  private void assertInvalid(String ruleKey, String message) {
+    assertFailure(ruleKey, "Invalid decision metadata for rule " + ruleKey + ": " + message);
+  }
+
+  private void assertFailure(String ruleKey, String message) {
+    List<String> ruleKeys = List.of(ruleKey);
+    assertThatThrownBy(() -> loader.addDecisionRules(repository, ruleKeys))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage(message);
   }
 
   private static class RecordingRepository implements NewDecisionRepository {

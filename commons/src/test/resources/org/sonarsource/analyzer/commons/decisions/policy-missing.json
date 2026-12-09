@@ -1,0 +1,16 @@
+{
+  "title": "Rule policy-missing",
+  "decision": {
+    "version": 1,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      },
+      "b": {
+        "description": "B"
+      }
+    }
+  }
+}

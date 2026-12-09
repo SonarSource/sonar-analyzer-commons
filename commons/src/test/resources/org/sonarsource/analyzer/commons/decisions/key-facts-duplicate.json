@@ -1,0 +1,21 @@
+{
+  "title": "Rule key-facts-duplicate",
+  "decision": {
+    "version": 1,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      },
+      "b": {
+        "description": "B"
+      }
+    },
+    "policy": "prefer_false_positive",
+    "keyFacts": [
+      "a",
+      "a"
+    ]
+  }
+}

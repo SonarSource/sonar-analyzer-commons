@@ -1,0 +1,17 @@
+{
+  "title": "Rule question-blank",
+  "decision": {
+    "version": 1,
+    "question": " ",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      },
+      "b": {
+        "description": "B"
+      }
+    },
+    "policy": "prefer_false_positive"
+  }
+}

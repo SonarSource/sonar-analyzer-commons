@@ -1,0 +1,12 @@
+{
+  "title": "Rule fact-description-missing",
+  "decision": {
+    "version": 1,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {}
+    },
+    "policy": "prefer_false_positive"
+  }
+}

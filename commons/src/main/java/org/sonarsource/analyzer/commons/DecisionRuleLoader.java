@@ -16,7 +16,10 @@
  */
 package org.sonarsource.analyzer.commons;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -60,14 +63,17 @@ public class DecisionRuleLoader {
       }
       Object rawDecision = metadata.get("decision");
       if (!(rawDecision instanceof Map<?, ?>)) {
-        throw new IllegalStateException("Invalid property: decision for rule: " + ruleKey);
+        throw new IllegalStateException("Invalid decision metadata for rule " + ruleKey + ": 'decision' must be an object");
       }
       parseDecision((Map<String, Object>) rawDecision, ruleKey).declare(repository.createRule(ruleKey));
     }
   }
 
   private static Decision parseDecision(Map<String, Object> decision, String ruleKey) {
-    int version = get(decision, "version", Number.class, ruleKey).intValue();
+    Number rawVersion = get(decision, "version", Number.class, ruleKey);
+    check((rawVersion instanceof Long || rawVersion instanceof Integer) && rawVersion.longValue() == rawVersion.intValue(),
+      "'version' must be an integer", ruleKey);
+    int version = rawVersion.intValue();
     check(version > 0, "'version' must be positive", ruleKey);
     String question = notBlank(get(decision, "question", String.class, ruleKey), "'question'", ruleKey);
     String instructions = notBlank(get(decision, "instructions", String.class, ruleKey), "'instructions'", ruleKey);
@@ -80,16 +86,17 @@ public class DecisionRuleLoader {
         notBlank(get((Map<?, ?>) fact, "description", String.class, ruleKey), "the description of fact '" + name + "'", ruleKey));
     });
     check(!facts.isEmpty(), "'facts' must not be empty", ruleKey);
-    String[] keyFacts = null;
+    List<String> keyFacts = null;
     if (decision.containsKey("keyFacts")) {
       List<?> rawKeyFacts = get(decision, "keyFacts", List.class, ruleKey);
-      keyFacts = new String[rawKeyFacts.size()];
-      for (int i = 0; i < rawKeyFacts.size(); i++) {
-        check(rawKeyFacts.get(i) instanceof String, "'keyFacts' entries must be strings", ruleKey);
-        keyFacts[i] = (String) rawKeyFacts.get(i);
+      keyFacts = new ArrayList<>();
+      for (Object keyFact : rawKeyFacts) {
+        check(keyFact instanceof String, "'keyFacts' entries must be strings", ruleKey);
+        keyFacts.add((String) keyFact);
       }
-      check(keyFacts.length > 0, "'keyFacts' must not be empty", ruleKey);
-      check(facts.keySet().containsAll(List.of(keyFacts)), "'keyFacts' must be declared facts", ruleKey);
+      check(!keyFacts.isEmpty(), "'keyFacts' must not be empty", ruleKey);
+      check(new HashSet<>(keyFacts).size() == keyFacts.size(), "'keyFacts' must not contain duplicates", ruleKey);
+      check(facts.keySet().containsAll(keyFacts), "'keyFacts' must be declared facts", ruleKey);
     }
     Double threshold = null;
     if (decision.containsKey("confidenceThresholdOverride")) {
@@ -103,7 +110,8 @@ public class DecisionRuleLoader {
     try {
       return Policy.valueOf(value.toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException e) {
-      throw new IllegalStateException("Invalid property: policy for rule: " + ruleKey, e);
+      throw new IllegalStateException(
+        "Invalid decision metadata for rule " + ruleKey + ": 'policy' must be one of " + Arrays.toString(Policy.values()), e);
     }
   }
 
@@ -118,14 +126,16 @@ public class DecisionRuleLoader {
     }
   }
 
+  // Everything is parsed and validated into this record before the first call on the repository, so that an invalid decision never leaves a
+  // half-declared rule behind.
   private record Decision(int version, String question, String instructions, Policy policy, Map<String, String> facts,
-    @Nullable String[] keyFacts, @Nullable Double threshold) {
+    @Nullable List<String> keyFacts, @Nullable Double threshold) {
 
     void declare(NewDecisionRule rule) {
       rule.setVersion(version).setQuestion(question).setInstructions(instructions).setPolicy(policy);
       facts.forEach(rule::addFact);
       if (keyFacts != null) {
-        rule.setKeyFacts(keyFacts);
+        rule.setKeyFacts(keyFacts.toArray(String[]::new));
       }
       if (threshold != null) {
         rule.setConfidenceThresholdOverride(threshold);
