@@ -31,7 +31,7 @@ import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.Policy;
 /**
  * Declares the decision rules whose {@code <rule key>.json} metadata carries a top-level {@code decision} object.
  * <p>
- * Only use it when the runtime API is 14.4 or later: {@link DecisionRulesDefinition} does not exist on older engines.
+ * Only use it when the runtime API is 14.5 or later: {@link DecisionRulesDefinition} does not exist on older engines.
  */
 public class DecisionRuleLoader {
 
