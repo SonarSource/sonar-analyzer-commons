@@ -18,10 +18,8 @@ package org.sonarsource.analyzer.commons;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,19 +52,23 @@ public class DecisionRuleLoader {
    * skipped. Missing or unreadable metadata files and invalid {@code decision} definitions throw {@link IllegalStateException}. The caller
    * calls {@link NewDecisionRepository#done()} once it has added all its decision rules.
    */
-  @SuppressWarnings("unchecked")
-  public void addDecisionRules(NewDecisionRepository repository, Collection<String> ruleKeys) {
-    for (String ruleKey : new LinkedHashSet<>(ruleKeys)) {
-      Map<String, Object> metadata = RuleMetadataLoader.readMetadata(resourceFolder, ruleKey, jsonParser);
-      if (!metadata.containsKey("decision")) {
-        continue;
-      }
-      Object rawDecision = metadata.get("decision");
-      if (!(rawDecision instanceof Map<?, ?>)) {
-        throw new IllegalStateException("Invalid decision metadata for rule " + ruleKey + ": 'decision' must be an object");
-      }
-      parseDecision((Map<String, Object>) rawDecision, ruleKey).declare(repository.createRule(ruleKey));
+  public void addDecisionRulesByRuleKey(NewDecisionRepository repository, List<String> ruleKeys) {
+    for (String ruleKey : ruleKeys) {
+      addDecisionRuleByRuleKey(repository, ruleKey);
     }
+  }
+
+  @SuppressWarnings("unchecked")
+  private void addDecisionRuleByRuleKey(NewDecisionRepository repository, String ruleKey) {
+    Map<String, Object> metadata = RuleMetadataLoader.readMetadata(resourceFolder, ruleKey, jsonParser);
+    if (!metadata.containsKey("decision")) {
+      return;
+    }
+    Object rawDecision = metadata.get("decision");
+    if (!(rawDecision instanceof Map<?, ?>)) {
+      throw new IllegalStateException("Invalid decision metadata for rule " + ruleKey + ": 'decision' must be an object");
+    }
+    parseDecision((Map<String, Object>) rawDecision, ruleKey).declare(repository.createRule(ruleKey));
   }
 
   private static Decision parseDecision(Map<String, Object> decision, String ruleKey) {

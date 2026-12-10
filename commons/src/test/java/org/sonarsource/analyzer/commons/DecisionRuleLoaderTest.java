@@ -38,7 +38,7 @@ public class DecisionRuleLoaderTest {
 
   @Test
   public void declares_every_field_and_keeps_the_order_of_the_facts() {
-    loader.addDecisionRules(repository, List.of("S1"));
+    loader.addDecisionRulesByRuleKey(repository, List.of("S1"));
 
     assertThat(repository.rules).hasSize(1);
     RecordedRule rule = repository.rules.get("S1");
@@ -57,7 +57,7 @@ public class DecisionRuleLoaderTest {
 
   @Test
   public void leaves_optional_fields_unset() {
-    loader.addDecisionRules(repository, List.of("S2"));
+    loader.addDecisionRulesByRuleKey(repository, List.of("S2"));
 
     assertThat(repository.rules).hasSize(1);
     RecordedRule rule = repository.rules.get("S2");
@@ -67,8 +67,8 @@ public class DecisionRuleLoaderTest {
   }
 
   @Test
-  public void skips_rules_without_a_decision_and_declares_each_rule_once() {
-    loader.addDecisionRules(repository, List.of("S12", "S2", "S2"));
+  public void skips_rules_without_a_decision() {
+    loader.addDecisionRulesByRuleKey(repository, List.of("S12", "S2"));
 
     assertThat(repository.rules).containsOnlyKeys("S2");
   }
@@ -77,18 +77,17 @@ public class DecisionRuleLoaderTest {
   public void adds_to_the_repository_of_the_caller_without_completing_it() {
     repository.createRule("S1");
 
-    loader.addDecisionRules(repository, List.of("S2"));
+    loader.addDecisionRulesByRuleKey(repository, List.of("S2"));
 
     assertThat(repository.rules).containsOnlyKeys("S1", "S2");
     assertThat(repository.done).isFalse();
   }
 
   @Test
-  public void does_not_hide_a_rule_already_declared_in_the_repository() {
-    List<String> ruleKeys = List.of("S2");
-    loader.addDecisionRules(repository, ruleKeys);
+  public void a_repeated_rule_key_fails_when_the_rule_is_created() {
+    List<String> ruleKeys = List.of("S2", "S2");
 
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, ruleKeys))
+    assertThatThrownBy(() -> loader.addDecisionRulesByRuleKey(repository, ruleKeys))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("Duplicate rule S2");
   }
@@ -135,7 +134,7 @@ public class DecisionRuleLoaderTest {
 
   private void assertFailure(String ruleKey, String message) {
     List<String> ruleKeys = List.of(ruleKey);
-    assertThatThrownBy(() -> loader.addDecisionRules(repository, ruleKeys))
+    assertThatThrownBy(() -> loader.addDecisionRulesByRuleKey(repository, ruleKeys))
       .isInstanceOf(IllegalStateException.class)
       .hasMessage(message);
   }
