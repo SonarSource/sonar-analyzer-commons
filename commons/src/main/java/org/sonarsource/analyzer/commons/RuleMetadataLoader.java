@@ -394,11 +394,11 @@ public class RuleMetadataLoader {
     }
   }
 
-  private static String getUpperCaseString(Map<String, Object> map, String propertyName) {
+  static String getUpperCaseString(Map<String, Object> map, String propertyName) {
     return getString(map, propertyName).toUpperCase(Locale.ROOT);
   }
 
-  private static String getString(Map<String, Object> map, String propertyName) {
+  static String getString(Map<String, Object> map, String propertyName) {
     Object propertyValue = map.get(propertyName);
     if (!(propertyValue instanceof String)) {
       throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));

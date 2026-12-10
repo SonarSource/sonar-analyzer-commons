@@ -1,8 +1,8 @@
 {
   "title": "Rule S5",
   "decision": {
-    "version": "1",
-    "question": "Is this field unused?",
+    "version": 1,
+    "question": 42,
     "instructions": "Answer from the facts only.",
     "facts": {
       "field": {

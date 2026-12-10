@@ -16,14 +16,8 @@
  */
 package org.sonarsource.analyzer.commons;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import javax.annotation.Nullable;
 import org.sonar.api.batch.rule.decision.DecisionRulesDefinition;
 import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRepository;
 import org.sonar.api.batch.rule.decision.DecisionRulesDefinition.NewDecisionRule;
@@ -49,8 +43,9 @@ public class DecisionRuleLoader {
   /**
    * Adds to {@code repository} the decision of each rule whose metadata file has a {@code decision} object, as
    * {@link RuleMetadataLoader#addRulesByRuleKey} adds rules to a rules repository. A rule whose metadata has no {@code decision} key is
-   * skipped. Missing or unreadable metadata files and invalid {@code decision} definitions throw {@link IllegalStateException}. The caller
-   * calls {@link NewDecisionRepository#done()} once it has added all its decision rules.
+   * skipped. The values of the {@code decision} object are set on the rule as they are: {@link NewDecisionRule} and
+   * {@link NewDecisionRepository#done()} validate them. The caller calls {@link NewDecisionRepository#done()} once it has added all its
+   * decision rules.
    */
   public void addDecisionRulesByRuleKey(NewDecisionRepository repository, List<String> ruleKeys) {
     for (String ruleKey : ruleKeys) {
@@ -61,96 +56,25 @@ public class DecisionRuleLoader {
   @SuppressWarnings("unchecked")
   private void addDecisionRuleByRuleKey(NewDecisionRepository repository, String ruleKey) {
     Map<String, Object> metadata = RuleMetadataLoader.readMetadata(resourceFolder, ruleKey, jsonParser);
-    if (!metadata.containsKey("decision")) {
-      return;
-    }
-    Object rawDecision = metadata.get("decision");
-    if (!(rawDecision instanceof Map<?, ?>)) {
-      throw new IllegalStateException("Invalid decision metadata for rule " + ruleKey + ": 'decision' must be an object");
-    }
-    parseDecision((Map<String, Object>) rawDecision, ruleKey).declare(repository.createRule(ruleKey));
-  }
-
-  private static Decision parseDecision(Map<String, Object> decision, String ruleKey) {
-    Number rawVersion = get(decision, "version", Number.class, ruleKey);
-    check((rawVersion instanceof Long || rawVersion instanceof Integer) && rawVersion.longValue() == rawVersion.intValue(),
-      "'version' must be an integer", ruleKey);
-    int version = rawVersion.intValue();
-    check(version > 0, "'version' must be positive", ruleKey);
-    String question = notBlank(get(decision, "question", String.class, ruleKey), "'question'", ruleKey);
-    String instructions = notBlank(get(decision, "instructions", String.class, ruleKey), "'instructions'", ruleKey);
-    Policy policy = parsePolicy(get(decision, "policy", String.class, ruleKey), ruleKey);
-    Map<String, String> facts = new LinkedHashMap<>();
-    get(decision, "facts", Map.class, ruleKey).forEach((name, fact) -> {
-      check(fact instanceof Map<?, ?>, "fact '" + name + "' must be an object", ruleKey);
-      facts.put(
-        notBlank((String) name, "a fact name", ruleKey),
-        notBlank(get((Map<?, ?>) fact, "description", String.class, ruleKey), "the description of fact '" + name + "'", ruleKey));
-    });
-    check(!facts.isEmpty(), "'facts' must not be empty", ruleKey);
-    List<String> keyFacts = null;
-    if (decision.containsKey("keyFacts")) {
-      List<?> rawKeyFacts = get(decision, "keyFacts", List.class, ruleKey);
-      keyFacts = new ArrayList<>();
-      for (Object keyFact : rawKeyFacts) {
-        check(keyFact instanceof String, "'keyFacts' entries must be strings", ruleKey);
-        keyFacts.add((String) keyFact);
-      }
-      check(!keyFacts.isEmpty(), "'keyFacts' must not be empty", ruleKey);
-      check(new HashSet<>(keyFacts).size() == keyFacts.size(), "'keyFacts' must not contain duplicates", ruleKey);
-      check(facts.keySet().containsAll(keyFacts), "'keyFacts' must be declared facts", ruleKey);
-    }
-    Double threshold = null;
-    if (decision.containsKey("confidenceThresholdOverride")) {
-      threshold = get(decision, "confidenceThresholdOverride", Number.class, ruleKey).doubleValue();
-      check(threshold > 0 && threshold <= 1, "'confidenceThresholdOverride' must be in (0, 1]", ruleKey);
-    }
-    return new Decision(version, question, instructions, policy, facts, keyFacts, threshold);
-  }
-
-  private static Policy parsePolicy(String value, String ruleKey) {
-    try {
-      return Policy.valueOf(value.toUpperCase(Locale.ROOT));
-    } catch (IllegalArgumentException e) {
-      throw new IllegalStateException(
-        "Invalid decision metadata for rule " + ruleKey + ": 'policy' must be one of " + Arrays.toString(Policy.values()), e);
+    Object decision = metadata.get("decision");
+    if (decision != null) {
+      setDecisionFromJson(repository.createRule(ruleKey), (Map<String, Object>) decision);
     }
   }
 
-  private static String notBlank(String value, String name, String ruleKey) {
-    check(!value.isBlank(), name + " must not be blank", ruleKey);
-    return value;
-  }
-
-  private static void check(boolean condition, String message, String ruleKey) {
-    if (!condition) {
-      throw new IllegalStateException("Invalid decision metadata for rule " + ruleKey + ": " + message);
+  @SuppressWarnings("unchecked")
+  private static void setDecisionFromJson(NewDecisionRule rule, Map<String, Object> decision) {
+    rule.setVersion(((Number) decision.get("version")).intValue());
+    rule.setQuestion(RuleMetadataLoader.getString(decision, "question"));
+    rule.setInstructions(RuleMetadataLoader.getString(decision, "instructions"));
+    ((Map<String, Map<String, Object>>) decision.get("facts"))
+      .forEach((name, fact) -> rule.addFact(name, RuleMetadataLoader.getString(fact, "description")));
+    rule.setPolicy(Policy.valueOf(RuleMetadataLoader.getUpperCaseString(decision, "policy")));
+    if (decision.get("keyFacts") != null) {
+      rule.setKeyFacts(RuleMetadataLoader.getStringArray(decision, "keyFacts"));
     }
-  }
-
-  // Everything is parsed and validated into this record before the first call on the repository, so that an invalid decision never leaves a
-  // half-declared rule behind.
-  private record Decision(int version, String question, String instructions, Policy policy, Map<String, String> facts,
-    @Nullable List<String> keyFacts, @Nullable Double threshold) {
-
-    void declare(NewDecisionRule rule) {
-      rule.setVersion(version).setQuestion(question).setInstructions(instructions).setPolicy(policy);
-      facts.forEach(rule::addFact);
-      if (keyFacts != null) {
-        rule.setKeyFacts(keyFacts.toArray(String[]::new));
-      }
-      if (threshold != null) {
-        rule.setConfidenceThresholdOverride(threshold);
-      }
+    if (decision.get("confidenceThresholdOverride") != null) {
+      rule.setConfidenceThresholdOverride(((Number) decision.get("confidenceThresholdOverride")).doubleValue());
     }
-  }
-
-  private static <T> T get(Map<?, ?> json, String name, Class<T> type, String ruleKey) {
-    Object value = json.get(name);
-    if (!type.isInstance(value)) {
-      throw new IllegalStateException(
-        "Invalid decision metadata for rule " + ruleKey + ": '" + name + "' must be a " + type.getSimpleName().toLowerCase(Locale.ROOT));
-    }
-    return type.cast(value);
   }
 }

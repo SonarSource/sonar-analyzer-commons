@@ -99,37 +99,8 @@ public class DecisionRuleLoaderTest {
   }
 
   @Test
-  public void fails_on_invalid_decision_metadata() {
-    assertInvalid("S13", "'decision' must be an object");
-    assertInvalid("decision-null", "'decision' must be an object");
-    assertInvalid("S5", "'version' must be a number");
-    assertInvalid("S7", "'version' must be positive");
-    assertInvalid("version-fraction", "'version' must be an integer");
-    assertInvalid("version-overflow", "'version' must be an integer");
-    assertInvalid("question-blank", "'question' must not be blank");
-    assertInvalid("S11", "'instructions' must not be blank");
-    assertInvalid("S3", "'policy' must be one of [PREFER_FALSE_POSITIVE, PREFER_FALSE_NEGATIVE]");
-    assertInvalid("policy-missing", "'policy' must be a string");
-    assertInvalid("facts-not-object", "'facts' must be a map");
-    assertInvalid("S8", "'facts' must not be empty");
-    assertInvalid("fact-not-object", "fact 'a' must be an object");
-    assertInvalid("fact-name-blank", "a fact name must not be blank");
-    assertInvalid("fact-description-missing", "'description' must be a string");
-    assertInvalid("fact-description-blank", "the description of fact 'a' must not be blank");
-    assertInvalid("key-facts-not-list", "'keyFacts' must be a list");
-    assertInvalid("key-facts-not-strings", "'keyFacts' entries must be strings");
-    assertInvalid("key-facts-empty", "'keyFacts' must not be empty");
-    assertInvalid("key-facts-duplicate", "'keyFacts' must not contain duplicates");
-    assertInvalid("S9", "'keyFacts' must be declared facts");
-    assertInvalid("threshold-not-number", "'confidenceThresholdOverride' must be a number");
-    assertInvalid("threshold-zero", "'confidenceThresholdOverride' must be in (0, 1]");
-    assertInvalid("S10", "'confidenceThresholdOverride' must be in (0, 1]");
-
-    assertThat(repository.rules).isEmpty();
-  }
-
-  private void assertInvalid(String ruleKey, String message) {
-    assertFailure(ruleKey, "Invalid decision metadata for rule " + ruleKey + ": " + message);
+  public void fails_on_property_of_the_wrong_type() {
+    assertFailure("S5", "Invalid property: question");
   }
 
   private void assertFailure(String ruleKey, String message) {
