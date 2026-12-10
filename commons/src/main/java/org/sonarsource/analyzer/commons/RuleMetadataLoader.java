@@ -406,12 +406,40 @@ public class RuleMetadataLoader {
     return (String) propertyValue;
   }
 
+  static int getInt(Map<String, Object> map, String propertyName) {
+    return getNumber(map, propertyName).intValue();
+  }
+
+  static double getDouble(Map<String, Object> map, String propertyName) {
+    return getNumber(map, propertyName).doubleValue();
+  }
+
+  private static Number getNumber(Map<String, Object> map, String propertyName) {
+    Object propertyValue = map.get(propertyName);
+    if (!(propertyValue instanceof Number)) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    return (Number) propertyValue;
+  }
+
+  @SuppressWarnings("unchecked")
+  static Map<String, Object> getMap(Map<String, Object> map, String propertyName) {
+    Object propertyValue = map.get(propertyName);
+    if (!(propertyValue instanceof Map)) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    return (Map<String, Object>) propertyValue;
+  }
+
   static String[] getStringArray(Map<String, Object> map, String propertyName) {
     Object propertyValue = map.get(propertyName);
     if (propertyValue == null) {
       return new String[0];
     }
     if (!(propertyValue instanceof List)) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    if (!((List<?>) propertyValue).stream().allMatch(String.class::isInstance)) {
       throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
     }
     return ((List<String>) propertyValue).toArray(new String[0]);

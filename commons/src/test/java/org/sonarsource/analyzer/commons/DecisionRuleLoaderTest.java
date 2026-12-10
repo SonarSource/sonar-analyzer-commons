@@ -101,6 +101,13 @@ public class DecisionRuleLoaderTest {
   @Test
   public void fails_on_property_of_the_wrong_type() {
     assertFailure("S5", "Invalid property: question");
+    assertFailure("decision-not-object", "Invalid property: decision");
+    assertFailure("version-wrong-type", "Invalid property: version");
+    assertFailure("facts-missing", "Invalid property: facts");
+    assertFailure("fact-not-object", "Invalid property: a");
+    assertFailure("policy-unknown", "Invalid property: policy");
+    assertFailure("key-facts-wrong-element", "Invalid property: keyFacts");
+    assertFailure("threshold-wrong-type", "Invalid property: confidenceThresholdOverride");
   }
 
   private void assertFailure(String ruleKey, String message) {

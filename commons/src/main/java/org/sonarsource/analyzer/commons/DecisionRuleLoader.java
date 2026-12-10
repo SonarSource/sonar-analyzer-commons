@@ -53,28 +53,33 @@ public class DecisionRuleLoader {
     }
   }
 
-  @SuppressWarnings("unchecked")
   private void addDecisionRuleByRuleKey(NewDecisionRepository repository, String ruleKey) {
     Map<String, Object> metadata = RuleMetadataLoader.readMetadata(resourceFolder, ruleKey, jsonParser);
-    Object decision = metadata.get("decision");
-    if (decision != null) {
-      setDecisionFromJson(repository.createRule(ruleKey), (Map<String, Object>) decision);
+    if (metadata.get("decision") != null) {
+      setDecisionFromJson(repository.createRule(ruleKey), RuleMetadataLoader.getMap(metadata, "decision"));
     }
   }
 
-  @SuppressWarnings("unchecked")
   private static void setDecisionFromJson(NewDecisionRule rule, Map<String, Object> decision) {
-    rule.setVersion(((Number) decision.get("version")).intValue());
+    rule.setVersion(RuleMetadataLoader.getInt(decision, "version"));
     rule.setQuestion(RuleMetadataLoader.getString(decision, "question"));
     rule.setInstructions(RuleMetadataLoader.getString(decision, "instructions"));
-    ((Map<String, Map<String, Object>>) decision.get("facts"))
-      .forEach((name, fact) -> rule.addFact(name, RuleMetadataLoader.getString(fact, "description")));
-    rule.setPolicy(Policy.valueOf(RuleMetadataLoader.getUpperCaseString(decision, "policy")));
+    Map<String, Object> facts = RuleMetadataLoader.getMap(decision, "facts");
+    facts.keySet().forEach(name -> rule.addFact(name, RuleMetadataLoader.getString(RuleMetadataLoader.getMap(facts, name), "description")));
+    rule.setPolicy(getPolicy(decision));
     if (decision.get("keyFacts") != null) {
       rule.setKeyFacts(RuleMetadataLoader.getStringArray(decision, "keyFacts"));
     }
     if (decision.get("confidenceThresholdOverride") != null) {
-      rule.setConfidenceThresholdOverride(((Number) decision.get("confidenceThresholdOverride")).doubleValue());
+      rule.setConfidenceThresholdOverride(RuleMetadataLoader.getDouble(decision, "confidenceThresholdOverride"));
+    }
+  }
+
+  private static Policy getPolicy(Map<String, Object> decision) {
+    try {
+      return Policy.valueOf(RuleMetadataLoader.getUpperCaseString(decision, "policy"));
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException("Invalid property: policy", e);
     }
   }
 }

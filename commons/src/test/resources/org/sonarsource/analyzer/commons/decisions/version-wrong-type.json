@@ -1,0 +1,14 @@
+{
+  "title": "Rule version-wrong-type",
+  "decision": {
+    "version": "1",
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      }
+    },
+    "policy": "prefer_false_positive"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Rule key-facts-wrong-element",
+  "decision": {
+    "version": 1,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      }
+    },
+    "policy": "prefer_false_positive",
+    "keyFacts": [
+      1
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Rule fact-not-object",
+  "decision": {
+    "version": 1,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": "A"
+    },
+    "policy": "prefer_false_positive"
+  }
+}
