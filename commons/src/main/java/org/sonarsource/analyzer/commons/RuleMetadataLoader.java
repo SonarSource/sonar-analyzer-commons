@@ -407,7 +407,11 @@ public class RuleMetadataLoader {
   }
 
   static int getInt(Map<String, Object> map, String propertyName) {
-    return getNumber(map, propertyName).intValue();
+    Object propertyValue = map.get(propertyName);
+    if (!(propertyValue instanceof Long) || ((Long) propertyValue).intValue() != (Long) propertyValue) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    return ((Long) propertyValue).intValue();
   }
 
   static double getDouble(Map<String, Object> map, String propertyName) {

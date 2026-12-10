@@ -67,6 +67,13 @@ public class DecisionRuleLoaderTest {
   }
 
   @Test
+  public void accepts_an_integer_confidence_threshold() {
+    loader.addDecisionRulesByRuleKey(repository, List.of("S3"));
+
+    assertThat(repository.rules.get("S3").confidenceThreshold).isEqualTo(1.0);
+  }
+
+  @Test
   public void skips_rules_without_a_decision() {
     loader.addDecisionRulesByRuleKey(repository, List.of("S12", "S2"));
 
@@ -103,10 +110,14 @@ public class DecisionRuleLoaderTest {
     assertFailure("S5", "Invalid property: question");
     assertFailure("decision-not-object", "Invalid property: decision");
     assertFailure("version-wrong-type", "Invalid property: version");
+    assertFailure("version-not-integer", "Invalid property: version");
+    assertFailure("version-out-of-range", "Invalid property: version");
     assertFailure("facts-missing", "Invalid property: facts");
     assertFailure("fact-not-object", "Invalid property: a");
+    assertFailure("description-wrong-type", "Invalid property: description");
     assertFailure("policy-unknown", "Invalid property: policy");
     assertFailure("key-facts-wrong-element", "Invalid property: keyFacts");
+    assertFailure("key-facts-not-list", "Invalid property: keyFacts");
     assertFailure("threshold-wrong-type", "Invalid property: confidenceThresholdOverride");
   }
 
