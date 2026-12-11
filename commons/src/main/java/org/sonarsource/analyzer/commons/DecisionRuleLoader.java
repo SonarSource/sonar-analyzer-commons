@@ -54,7 +54,7 @@ public class DecisionRuleLoader {
   }
 
   private void addDecisionRuleByRuleKey(NewDecisionRepository repository, String ruleKey) {
-    Map<String, Object> metadata = RuleMetadataLoader.readMetadata(resourceFolder, ruleKey, jsonParser);
+    Map<String, Object> metadata = RuleMetadataLoader.readMetadata(resourceFolder, ruleKey, jsonParser::parseOrdered);
     if (metadata.get("decision") != null) {
       setDecisionFromJson(repository.createRule(ruleKey), RuleMetadataLoader.getMap(metadata, "decision"));
     }

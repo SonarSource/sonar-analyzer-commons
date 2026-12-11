@@ -47,6 +47,17 @@ class JsonParser {
 
   Map<String, Object> parse(String data) {
     try {
+      return (Map<String, Object>) parser.parse(data);
+    } catch (ParseException e) {
+      throw new IllegalArgumentException("Could not parse JSON", e);
+    }
+  }
+
+  /**
+   * Like {@link #parse(String)}, but the objects keep the order of their keys.
+   */
+  Map<String, Object> parseOrdered(String data) {
+    try {
       return (Map<String, Object>) parser.parse(data, ORDERED_CONTAINERS);
     } catch (ParseException e) {
       throw new IllegalArgumentException("Could not parse JSON", e);

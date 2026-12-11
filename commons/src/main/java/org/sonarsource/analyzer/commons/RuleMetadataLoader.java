@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.sonar.api.SonarRuntime;
 import org.sonar.api.issue.impact.Severity;
@@ -231,13 +232,13 @@ public class RuleMetadataLoader {
   }
 
   Map<String, Object> getMetadataFromFile(String ruleKey) {
-    return readMetadata(resourceFolder, ruleKey, jsonParser);
+    return readMetadata(resourceFolder, ruleKey, jsonParser::parse);
   }
 
-  static Map<String, Object> readMetadata(String resourceFolder, String ruleKey, JsonParser jsonParser) {
+  static Map<String, Object> readMetadata(String resourceFolder, String ruleKey, Function<String, Map<String, Object>> parse) {
     String jsonPath = resourceFolder + RESOURCE_SEP + ruleKey + ".json";
     try {
-      return jsonParser.parse(Resources.toString(jsonPath, UTF_8));
+      return parse.apply(Resources.toString(jsonPath, UTF_8));
     } catch (IOException | RuntimeException e) {
       throw new IllegalStateException("Can't read resource: " + jsonPath, e);
     }
