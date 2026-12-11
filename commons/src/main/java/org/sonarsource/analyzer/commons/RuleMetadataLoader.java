@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.sonar.api.SonarRuntime;
 import org.sonar.api.issue.impact.Severity;
@@ -231,9 +232,13 @@ public class RuleMetadataLoader {
   }
 
   Map<String, Object> getMetadataFromFile(String ruleKey) {
+    return readMetadata(resourceFolder, ruleKey, jsonParser::parse);
+  }
+
+  static Map<String, Object> readMetadata(String resourceFolder, String ruleKey, Function<String, Map<String, Object>> parse) {
     String jsonPath = resourceFolder + RESOURCE_SEP + ruleKey + ".json";
     try {
-      return jsonParser.parse(Resources.toString(jsonPath, UTF_8));
+      return parse.apply(Resources.toString(jsonPath, UTF_8));
     } catch (IOException | RuntimeException e) {
       throw new IllegalStateException("Can't read resource: " + jsonPath, e);
     }
@@ -390,16 +395,45 @@ public class RuleMetadataLoader {
     }
   }
 
-  private static String getUpperCaseString(Map<String, Object> map, String propertyName) {
+  static String getUpperCaseString(Map<String, Object> map, String propertyName) {
     return getString(map, propertyName).toUpperCase(Locale.ROOT);
   }
 
-  private static String getString(Map<String, Object> map, String propertyName) {
+  static String getString(Map<String, Object> map, String propertyName) {
     Object propertyValue = map.get(propertyName);
     if (!(propertyValue instanceof String)) {
       throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
     }
     return (String) propertyValue;
+  }
+
+  static int getInt(Map<String, Object> map, String propertyName) {
+    Object propertyValue = map.get(propertyName);
+    if (!(propertyValue instanceof Long longValue) || (int) (long) longValue != longValue) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    return (int) (long) longValue;
+  }
+
+  static double getDouble(Map<String, Object> map, String propertyName) {
+    return getNumber(map, propertyName).doubleValue();
+  }
+
+  private static Number getNumber(Map<String, Object> map, String propertyName) {
+    Object propertyValue = map.get(propertyName);
+    if (!(propertyValue instanceof Number)) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    return (Number) propertyValue;
+  }
+
+  @SuppressWarnings("unchecked")
+  static Map<String, Object> getMap(Map<String, Object> map, String propertyName) {
+    Object propertyValue = map.get(propertyName);
+    if (!(propertyValue instanceof Map)) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    return (Map<String, Object>) propertyValue;
   }
 
   static String[] getStringArray(Map<String, Object> map, String propertyName) {
@@ -408,6 +442,9 @@ public class RuleMetadataLoader {
       return new String[0];
     }
     if (!(propertyValue instanceof List)) {
+      throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
+    }
+    if (!((List<?>) propertyValue).stream().allMatch(String.class::isInstance)) {
       throw new IllegalStateException(String.format(INVALID_PROPERTY_MESSAGE, propertyName));
     }
     return ((List<String>) propertyValue).toArray(new String[0]);

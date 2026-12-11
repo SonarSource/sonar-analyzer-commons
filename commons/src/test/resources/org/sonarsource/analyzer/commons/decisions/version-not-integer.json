@@ -1,0 +1,14 @@
+{
+  "title": "Rule version-not-integer",
+  "decision": {
+    "version": 1.5,
+    "question": "Q?",
+    "instructions": "I.",
+    "facts": {
+      "a": {
+        "description": "A"
+      }
+    },
+    "policy": "prefer_false_positive"
+  }
+}
